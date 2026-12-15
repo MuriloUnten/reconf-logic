@@ -1,0 +1,8 @@
+O projeto final será feito na placa Altera DE-2 e deverá consistir de, no mínimo:
+
+1) Interface operacional TCP/IP, 
+2) Comunicação através de Sockets
+3) Interfaceamento com um dos seguintes periféricos:
+     LCD, VGA, ADC, SD_CARD, interface de áudio, outros (sob consulta)
+4) Hardware implementado pelo usuário, com no mínimo dois registradores de escrita e dois de leitura (todos de 32 bits).
+5) Deverá haver comunicação entre cada plataforma e um servidor ou entre duas plataformas.
