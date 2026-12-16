@@ -326,6 +326,15 @@ assign	TD_RESET	=	1'b1;
 //	Set SD Card to SD Mode
 assign	SD_DAT[3]=	1'b1;
 
+assign VGA_CLK = 1'b0;
+assign VGA_HS = 1'b0;
+assign VGA_VS = 1'b0;
+assign VGA_BLANK = 1'b0;
+assign VGA_SYNC = 1'b0;
+assign VGA_R = 10'b0;
+assign VGA_G = 10'b0;
+assign VGA_B = 10'b0;
+
 Reset_Delay	delay1	(.iRST(KEY[0]),.iCLK(CLOCK_50),.oRESET(CPU_RESET));
 
 SDRAM_PLL 	PLL1	(.inclk0(CLOCK_50),.c0(CPU_CLK),.c1(DRAM_CLK),.c2(CLK_25));
@@ -343,16 +352,6 @@ system_0 	u0	(
                  .audio_0_oAUD_XCK                     (AUD_XCK),      //.oAUD_XCK
                  .audio_0_iCLK_18_4                    (CLK_18_4),  
 
-                // the_VGA_0			  
-					  .vga_0_VGA_R                          (VGA_R),        //.VGA_R
-                 .vga_0_VGA_G                          (VGA_G),        //.VGA_G
-                 .vga_0_VGA_B                          (VGA_B),        //.VGA_B
-                 .vga_0_VGA_HS                         (VGA_HS),       //.VGA_HS
-                 .vga_0_VGA_VS                         (VGA_VS),       //.VGA_VS
-                 .vga_0_VGA_SYNC                       (VGA_SYNC),     //.VGA_SYNC
-                 .vga_0_VGA_BLANK                      (VGA_BLANK),    //.VGA_BLANK
-                 .vga_0_VGA_CLK                        (VGA_CLK),      //.VGA_CLK
-                 .vga_0_iCLK_25                        (CLK_25),       //.iCLK_25
 
                 // the_SD_CLK
                  .out_port_from_the_SD_CLK(SD_CLK),

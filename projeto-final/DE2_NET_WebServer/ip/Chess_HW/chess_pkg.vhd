@@ -71,7 +71,7 @@ package chess_pkg is
     function sq_bit(sq : square_t) return bitboard_t;
     function file_of(sq : square_t) return integer;
     function rank_of(sq : square_t) return integer;
-    function make_square(file : integer; rank : integer) return square_t;
+    function make_square(file_idx : integer; rank : integer) return square_t;
 
     function occupancy(bb : bitboard_array_t) return bitboard_t;
     function piece_type_at(bb : bitboard_array_t; sq : square_t) return integer;
@@ -111,9 +111,9 @@ package body chess_pkg is
         return to_integer(sq) / 8;
     end function;
 
-    function make_square(file : integer; rank : integer) return square_t is
+    function make_square(file_idx : integer; rank : integer) return square_t is
     begin
-        return to_unsigned(rank * 8 + file, 6);
+        return to_unsigned(rank * 8 + file_idx, 6);
     end function;
 
     function occupancy(bb : bitboard_array_t) return bitboard_t is

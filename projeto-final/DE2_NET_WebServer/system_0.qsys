@@ -20,11 +20,19 @@
          type = "int";
       }
    }
+   element Chess_HW_0
+   {
+      datum _sortIndex
+      {
+         value = "26";
+         type = "int";
+      }
+   }
    element DM9000A
    {
       datum _sortIndex
       {
-         value = "24";
+         value = "23";
          type = "int";
       }
    }
@@ -64,15 +72,7 @@
    {
       datum _sortIndex
       {
-         value = "25";
-         type = "int";
-      }
-   }
-   element VGA_0
-   {
-      datum _sortIndex
-      {
-         value = "23";
+         value = "24";
          type = "int";
       }
    }
@@ -84,12 +84,12 @@
          type = "long";
       }
    }
-   element sram_0.avalon_slave_0
+   element Chess_HW_0.avalon_slave_0
    {
-      datum baseAddress
+      datum _lockedAddress
       {
-         value = "27262976";
-         type = "long";
+         value = "1";
+         type = "boolean";
       }
    }
    element SEG7_Display.avalon_slave_0
@@ -100,28 +100,12 @@
          type = "long";
       }
    }
-   element key_0.avalon_slave_0
+   element sram_0.avalon_slave_0
    {
       datum baseAddress
       {
-         value = "512";
-         type = "String";
-      }
-   }
-   element VGA_0.avalon_slave_0
-   {
-      datum baseAddress
-      {
-         value = "25165824";
+         value = "27262976";
          type = "long";
-      }
-   }
-   element dec_0.avalon_slave_0
-   {
-      datum baseAddress
-      {
-         value = "256";
-         type = "String";
       }
    }
    element DM9000A.avalon_slave_0
@@ -204,22 +188,6 @@
          type = "long";
       }
    }
-   element dec_0
-   {
-      datum _sortIndex
-      {
-         value = "28";
-         type = "int";
-      }
-   }
-   element enc_0
-   {
-      datum _sortIndex
-      {
-         value = "27";
-         type = "int";
-      }
-   }
    element epcs_controller.epcs_control_port
    {
       datum baseAddress
@@ -260,14 +228,6 @@
          type = "int";
       }
    }
-   element key_0
-   {
-      datum _sortIndex
-      {
-         value = "29";
-         type = "int";
-      }
-   }
    element lcd_16207_0
    {
       datum _sortIndex
@@ -300,75 +260,11 @@
          type = "int";
       }
    }
-   element sdram_0.s1
-   {
-      datum baseAddress
-      {
-         value = "8388608";
-         type = "long";
-      }
-   }
-   element button_pio.s1
-   {
-      datum baseAddress
-      {
-         value = "27795600";
-         type = "long";
-      }
-   }
    element timer_0.s1
    {
       datum baseAddress
       {
          value = "27795488";
-         type = "long";
-      }
-   }
-   element SD_CLK.s1
-   {
-      datum baseAddress
-      {
-         value = "27795664";
-         type = "long";
-      }
-   }
-   element timer_1.s1
-   {
-      datum baseAddress
-      {
-         value = "27795520";
-         type = "long";
-      }
-   }
-   element led_green.s1
-   {
-      datum baseAddress
-      {
-         value = "27795584";
-         type = "long";
-      }
-   }
-   element SD_CMD.s1
-   {
-      datum baseAddress
-      {
-         value = "27795648";
-         type = "long";
-      }
-   }
-   element uart_0.s1
-   {
-      datum baseAddress
-      {
-         value = "27795456";
-         type = "long";
-      }
-   }
-   element SD_DAT.s1
-   {
-      datum baseAddress
-      {
-         value = "27795632";
          type = "long";
       }
    }
@@ -380,11 +276,75 @@
          type = "long";
       }
    }
+   element timer_1.s1
+   {
+      datum baseAddress
+      {
+         value = "27795520";
+         type = "long";
+      }
+   }
+   element button_pio.s1
+   {
+      datum baseAddress
+      {
+         value = "27795600";
+         type = "long";
+      }
+   }
+   element sdram_0.s1
+   {
+      datum baseAddress
+      {
+         value = "8388608";
+         type = "long";
+      }
+   }
    element switch_pio.s1
    {
       datum baseAddress
       {
          value = "27795616";
+         type = "long";
+      }
+   }
+   element SD_CMD.s1
+   {
+      datum baseAddress
+      {
+         value = "27795648";
+         type = "long";
+      }
+   }
+   element led_green.s1
+   {
+      datum baseAddress
+      {
+         value = "27795584";
+         type = "long";
+      }
+   }
+   element uart_0.s1
+   {
+      datum baseAddress
+      {
+         value = "27795456";
+         type = "long";
+      }
+   }
+   element SD_CLK.s1
+   {
+      datum baseAddress
+      {
+         value = "27795664";
+         type = "long";
+      }
+   }
+   element SD_DAT.s1
+   {
+      datum baseAddress
+      {
+         value = "27795632";
          type = "long";
       }
    }
@@ -400,7 +360,7 @@
    {
       datum _sortIndex
       {
-         value = "26";
+         value = "25";
          type = "int";
       }
    }
@@ -483,7 +443,7 @@
  <parameter name="projectName" value="DE2_NET.qpf" />
  <parameter name="sopcBorderPoints" value="false" />
  <parameter name="systemHash" value="1" />
- <parameter name="timeStamp" value="1688170056305" />
+ <parameter name="timeStamp" value="1797400084329" />
  <parameter name="useTestBenchNamingPattern" value="false" />
  <instanceScript></instanceScript>
  <interface name="clk_50_clk_in" internal="clk_50.clk_in" type="clock" dir="end">
@@ -608,11 +568,6 @@
  <interface
    name="audio_0"
    internal="Audio_0.avalon_slave_0_export"
-   type="conduit"
-   dir="end" />
- <interface
-   name="vga_0"
-   internal="VGA_0.avalon_slave_0_export"
    type="conduit"
    dir="end" />
  <interface
@@ -981,7 +936,7 @@
   <parameter name="tightlyCoupledInstructionMaster2AddrWidth" value="1" />
   <parameter name="tightlyCoupledInstructionMaster3AddrWidth" value="1" />
   <parameter name="instSlaveMapParam"><![CDATA[<address-map><slave name='sdram_0.s1' start='0x800000' end='0x1000000' /><slave name='cfi_flash_0.uas' start='0x1400000' end='0x1800000' /><slave name='cpu_0.jtag_debug_module' start='0x1A81000' end='0x1A81800' /><slave name='epcs_controller.epcs_control_port' start='0x1A81800' end='0x1A82000' /><slave name='sysid_qsys_0.control_slave' start='0x1A82108' end='0x1A82110' /></address-map>]]></parameter>
-  <parameter name="dataSlaveMapParam"><![CDATA[<address-map><slave name='enc_0.avalon_slave_0' start='0x0' end='0x100' /><slave name='dec_0.avalon_slave_0' start='0x100' end='0x200' /><slave name='key_0.avalon_slave_0' start='0x200' end='0x300' /><slave name='sdram_0.s1' start='0x800000' end='0x1000000' /><slave name='cfi_flash_0.uas' start='0x1400000' end='0x1800000' /><slave name='VGA_0.avalon_slave_0' start='0x1800000' end='0x1A00000' /><slave name='sram_0.avalon_slave_0' start='0x1A00000' end='0x1A80000' /><slave name='cpu_0.jtag_debug_module' start='0x1A81000' end='0x1A81800' /><slave name='epcs_controller.epcs_control_port' start='0x1A81800' end='0x1A82000' /><slave name='uart_0.s1' start='0x1A82000' end='0x1A82020' /><slave name='timer_0.s1' start='0x1A82020' end='0x1A82040' /><slave name='timer_1.s1' start='0x1A82040' end='0x1A82060' /><slave name='lcd_16207_0.control_slave' start='0x1A82060' end='0x1A82070' /><slave name='led_red.s1' start='0x1A82070' end='0x1A82080' /><slave name='led_green.s1' start='0x1A82080' end='0x1A82090' /><slave name='button_pio.s1' start='0x1A82090' end='0x1A820A0' /><slave name='switch_pio.s1' start='0x1A820A0' end='0x1A820B0' /><slave name='SD_DAT.s1' start='0x1A820B0' end='0x1A820C0' /><slave name='SD_CMD.s1' start='0x1A820C0' end='0x1A820D0' /><slave name='SD_CLK.s1' start='0x1A820D0' end='0x1A820E0' /><slave name='jtag_uart_0.avalon_jtag_slave' start='0x1A820E0' end='0x1A820E8' /><slave name='ISP1362.hc' start='0x1A820E8' end='0x1A820F0' /><slave name='ISP1362.dc' start='0x1A820F0' end='0x1A820F8' /><slave name='DM9000A.avalon_slave_0' start='0x1A82100' end='0x1A82108' /><slave name='sysid_qsys_0.control_slave' start='0x1A82108' end='0x1A82110' /><slave name='Audio_0.avalon_slave_0' start='0x1A82110' end='0x1A82114' /><slave name='SEG7_Display.avalon_slave_0' start='0x1A82114' end='0x1A82118' /><slave name='User_HW_0.avalon_slave_0' start='0x1A90000' end='0x1A90080' /></address-map>]]></parameter>
+  <parameter name="dataSlaveMapParam"><![CDATA[<address-map><slave name='sdram_0.s1' start='0x800000' end='0x1000000' /><slave name='cfi_flash_0.uas' start='0x1400000' end='0x1800000' /><slave name='sram_0.avalon_slave_0' start='0x1A00000' end='0x1A80000' /><slave name='cpu_0.jtag_debug_module' start='0x1A81000' end='0x1A81800' /><slave name='epcs_controller.epcs_control_port' start='0x1A81800' end='0x1A82000' /><slave name='uart_0.s1' start='0x1A82000' end='0x1A82020' /><slave name='timer_0.s1' start='0x1A82020' end='0x1A82040' /><slave name='timer_1.s1' start='0x1A82040' end='0x1A82060' /><slave name='lcd_16207_0.control_slave' start='0x1A82060' end='0x1A82070' /><slave name='led_red.s1' start='0x1A82070' end='0x1A82080' /><slave name='led_green.s1' start='0x1A82080' end='0x1A82090' /><slave name='button_pio.s1' start='0x1A82090' end='0x1A820A0' /><slave name='switch_pio.s1' start='0x1A820A0' end='0x1A820B0' /><slave name='SD_DAT.s1' start='0x1A820B0' end='0x1A820C0' /><slave name='SD_CMD.s1' start='0x1A820C0' end='0x1A820D0' /><slave name='SD_CLK.s1' start='0x1A820D0' end='0x1A820E0' /><slave name='jtag_uart_0.avalon_jtag_slave' start='0x1A820E0' end='0x1A820E8' /><slave name='ISP1362.hc' start='0x1A820E8' end='0x1A820F0' /><slave name='ISP1362.dc' start='0x1A820F0' end='0x1A820F8' /><slave name='DM9000A.avalon_slave_0' start='0x1A82100' end='0x1A82108' /><slave name='sysid_qsys_0.control_slave' start='0x1A82108' end='0x1A82110' /><slave name='Audio_0.avalon_slave_0' start='0x1A82110' end='0x1A82114' /><slave name='SEG7_Display.avalon_slave_0' start='0x1A82114' end='0x1A82118' /><slave name='Chess_HW_0.avalon_slave_0' start='0x1A90000' end='0x1A90080' /></address-map>]]></parameter>
   <parameter name="clockFrequency" value="50000000" />
   <parameter name="deviceFamilyName" value="Cyclone II" />
   <parameter name="internalIrqMaskSystemInfo" value="511" />
@@ -1106,10 +1061,6 @@
   <parameter name="CHANNEL_NUM" value="2" />
   <parameter name="AUTO_CLK_CLOCK_RATE" value="50000000" />
  </module>
- <module kind="binary_vga_controller" version="1.0.1" enabled="1" name="VGA_0">
-  <parameter name="RAM_SIZE" value="307200" />
-  <parameter name="AUTO_CLK_CLOCK_RATE" value="50000000" />
- </module>
  <module kind="dm9000a" version="1.0.1" enabled="1" name="DM9000A">
   <parameter name="AUTO_CLK_CLOCK_RATE" value="50000000" />
  </module>
@@ -1119,10 +1070,9 @@
  <module kind="sram_16bit_512k" version="1.0.1" enabled="1" name="sram_0">
   <parameter name="AUTO_CLK_CLOCK_RATE" value="50000000" />
  </module>
- <module kind="enc" version="1.0" enabled="1" name="enc_0" />
- <module kind="dec" version="1.0" enabled="1" name="dec_0" />
- <module kind="key" version="1.0" enabled="1" name="key_0" />
- <module kind="User_HW" version="1.0" enabled="1" name="User_HW_0" />
+ <module kind="Chess_HW" version="1.0" enabled="1" name="Chess_HW_0">
+  <parameter name="AUTO_CLOCK_CLOCK_RATE" value="50000000" />
+ </module>
  <connection kind="clock" version="13.0" start="clk_50.clk" end="sdram_0.clk" />
  <connection
    kind="avalon"
@@ -1661,21 +1611,6 @@
   <parameter name="baseAddress" value="0x01a82110" />
   <parameter name="defaultConnection" value="false" />
  </connection>
- <connection kind="clock" version="13.0" start="clk_50.clk" end="VGA_0.clk" />
- <connection
-   kind="reset"
-   version="13.0"
-   start="merged_resets.out_reset"
-   end="VGA_0.clk_reset" />
- <connection
-   kind="avalon"
-   version="13.0"
-   start="cpu_0.data_master"
-   end="VGA_0.avalon_slave_0">
-  <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x01800000" />
-  <parameter name="defaultConnection" value="false" />
- </connection>
  <connection kind="clock" version="13.0" start="clk_50.clk" end="DM9000A.clk" />
  <connection
    kind="reset"
@@ -1689,21 +1624,6 @@
    end="DM9000A.avalon_slave_0">
   <parameter name="arbitrationPriority" value="1" />
   <parameter name="baseAddress" value="0x01a82100" />
-  <parameter name="defaultConnection" value="false" />
- </connection>
- <connection kind="clock" version="13.0" start="clk_50.clk" end="User_HW_0.clock" />
- <connection
-   kind="reset"
-   version="13.0"
-   start="merged_resets.out_reset"
-   end="User_HW_0.reset" />
- <connection
-   kind="avalon"
-   version="13.0"
-   start="cpu_0.data_master"
-   end="User_HW_0.avalon_slave_0">
-  <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x01a90000" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection kind="clock" version="13.0" start="clk_50.clk" end="SEG7_Display.clk" />
@@ -1743,49 +1663,19 @@
    end="DM9000A.avalon_slave_0_irq">
   <parameter name="irqNumber" value="6" />
  </connection>
- <connection
-   kind="avalon"
-   version="13.0"
-   start="cpu_0.data_master"
-   end="enc_0.avalon_slave_0">
-  <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x0000" />
-  <parameter name="defaultConnection" value="false" />
- </connection>
+ <connection kind="clock" version="13.0" start="clk_50.clk" end="Chess_HW_0.clock" />
  <connection
    kind="reset"
    version="13.0"
    start="merged_resets.out_reset"
-   end="enc_0.reset_sink" />
- <connection kind="clock" version="13.0" start="clk_50.clk" end="enc_0.clock_sink" />
- <connection kind="clock" version="13.0" start="clk_50.clk" end="dec_0.clock_sink" />
- <connection kind="clock" version="13.0" start="clk_50.clk" end="key_0.clock_sink" />
- <connection
-   kind="reset"
-   version="13.0"
-   start="merged_resets.out_reset"
-   end="key_0.reset_sink" />
- <connection
-   kind="reset"
-   version="13.0"
-   start="merged_resets.out_reset"
-   end="dec_0.reset_sink" />
+   end="Chess_HW_0.reset" />
  <connection
    kind="avalon"
    version="13.0"
    start="cpu_0.data_master"
-   end="key_0.avalon_slave_0">
+   end="Chess_HW_0.avalon_slave_0">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x0200" />
-  <parameter name="defaultConnection" value="false" />
- </connection>
- <connection
-   kind="avalon"
-   version="13.0"
-   start="cpu_0.data_master"
-   end="dec_0.avalon_slave_0">
-  <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x0100" />
+  <parameter name="baseAddress" value="0x01a90000" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <interconnectRequirement for="$system" name="qsys_mm.clockCrossingAdapter" value="HANDSHAKE" />

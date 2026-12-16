@@ -88,6 +88,12 @@ package body movegen_pkg is
         variable push_dir         : integer;
         variable one_idx, two_idx : integer;
         variable start_rank       : integer;
+        -- Computed once here instead of inside the PT_BISHOP/PT_ROOK/PT_QUEEN
+        -- branches: VHDL functions are inlined at every call site, so calling
+        -- sliding_attacks_diag/ortho separately in each branch would make
+        -- Quartus build four independent ray-caster datapaths. Two is enough
+        -- (and for PT_KNIGHT/PT_KING/PT_PAWN the values are simply unused).
+        variable diag_att, ortho_att : bitboard_t;
     begin
         if b.side_white then
             own := b.white;
@@ -100,17 +106,20 @@ package body movegen_pkg is
         opp_occ := occupancy(opp);
         all_occ := own_occ or opp_occ;
 
+        diag_att  := sliding_attacks_diag(sq, all_occ);
+        ortho_att := sliding_attacks_ortho(sq, all_occ);
+
         case pt is
             when PT_KNIGHT =>
                 result := knight_attacks(sq) and not own_occ;
             when PT_KING =>
                 result := king_attacks(sq) and not own_occ;
             when PT_BISHOP =>
-                result := sliding_attacks_diag(sq, all_occ) and not own_occ;
+                result := diag_att and not own_occ;
             when PT_ROOK =>
-                result := sliding_attacks_ortho(sq, all_occ) and not own_occ;
+                result := ortho_att and not own_occ;
             when PT_QUEEN =>
-                result := (sliding_attacks_diag(sq, all_occ) or sliding_attacks_ortho(sq, all_occ)) and not own_occ;
+                result := (diag_att or ortho_att) and not own_occ;
             when PT_PAWN =>
                 if b.side_white then
                     push_dir   := 8;
@@ -131,11 +140,19 @@ package body movegen_pkg is
                     end if;
                 end if;
 
-                -- Captures plus en passant. ep_square's sentinel value of 0
-                -- (A1) can never coincide with a genuine pawn-attack target
-                -- (a black pawn can never rest on rank 1), so OR-ing it in
-                -- unconditionally is safe.
-                result := result or (pawn_attacks(sq, b.side_white) and (opp_occ or sq_bit(b.ep_square)));
+                -- Captures plus en passant. ep_square uses 0 as "no en
+                -- passant" (NO_EN_PASSANT in chess_hw_driver.h); a genuine
+                -- e.p. target is always on rank 3 or rank 6, never A1, so 0
+                -- must be excluded explicitly. Without the guard, sq_bit(0)
+                -- would add a phantom capture on A1 for a Black pawn standing
+                -- on B2 (a diagonal move to an empty square, which is
+                -- illegal and also disagrees with the Go reference, whose
+                -- NoSquare is 64 and which never includes A1).
+                if b.ep_square /= 0 then
+                    result := result or (pawn_attacks(sq, b.side_white) and (opp_occ or sq_bit(b.ep_square)));
+                else
+                    result := result or (pawn_attacks(sq, b.side_white) and opp_occ);
+                end if;
             when others =>
                 result := (others => '0');
         end case;

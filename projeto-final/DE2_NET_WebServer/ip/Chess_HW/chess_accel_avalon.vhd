@@ -95,12 +95,22 @@ architecture rtl of Chess_HW is
     signal status_reg     : std_logic_vector(4 downto 0) := (others => '0');
     signal qtd_lances_reg : std_logic_vector(31 downto 0) := (others => '0');
 
-    type move_buffer_t is array(0 to 255) of move_t;
-    signal move_buffer : move_buffer_t;
+    -- Legal-move buffer. Stored in a simple dual-port synchronous array so
+    -- Quartus infers a single M4K block instead of 256*18 registers plus a
+    -- 256:1 combinational read mux (which used to cost ~6k LEs; the 256
+    -- entries are kept because the theoretical maximum legal moves is 218).
+    type move_ram_t is array(0 to 255) of std_logic_vector(17 downto 0);
+    signal move_ram   : move_ram_t;
+    signal move_we    : std_logic := '0';
+    signal move_waddr : unsigned(7 downto 0) := (others => '0');
+    signal move_wdata : std_logic_vector(17 downto 0) := (others => '0');
+    signal move_raddr : unsigned(7 downto 0) := (others => '0');
+    signal move_rdata : std_logic_vector(17 downto 0);
 
     type state_t is (
         ST_IDLE, ST_SQUARE, ST_BIT, ST_EVAL,
-        ST_CASTLE_K, ST_CASTLE_Q, ST_FINISH, ST_PICK
+        ST_CASTLE_K, ST_CASTLE_Q, ST_FINISH,
+        ST_PICK_WAIT, ST_PICK_RD, ST_PICK_USE
     );
     signal state      : state_t := ST_IDLE;
     signal next_state : state_t := ST_IDLE;
@@ -125,7 +135,6 @@ architecture rtl of Chess_HW is
     signal next_promo_idx : integer range 0 to 4 := 0;
 
     signal eval_move : move_t;
-    signal sel_idx   : unsigned(7 downto 0) := (others => '0');
 
     signal lfsr_value : std_logic_vector(7 downto 0);
 
@@ -150,6 +159,8 @@ begin
         variable v_king_sq  : square_t;
         variable v_in_check : boolean;
         variable v_check    : boolean;
+        variable v_lfsr_idx : unsigned(7 downto 0);
+		variable temp_bb : std_logic_vector(63 downto 0);
     begin
         if reset = '1' then
             state         <= ST_IDLE;
@@ -160,9 +171,16 @@ begin
             bb_black_raw  <= (others => (others => '0'));
             reg_estado_lance <= (others => '0');
             qtd_lances_reg   <= (others => '0');
+            move_we       <= '0';
+            move_waddr    <= (others => '0');
+            move_wdata    <= (others => '0');
+            move_raddr    <= (others => '0');
 
         elsif rising_edge(clk) then
             addr_i := to_integer(unsigned(avs_address));
+
+            -- Single-cycle write strobe into the move buffer RAM.
+            move_we <= '0';
 
             ------------------------------------------------------------------
             -- Plain register writes (always accepted; software only writes
@@ -200,10 +218,13 @@ begin
                         elsif avs_writedata(0) = '1' then
                             -- START: latch the position and candidate move,
                             -- then begin the 64-square scan.
-                            for i in 0 to 5 loop
-                                board_cur.white(i) <= unsigned(bb_white_raw(2 * i + 1) & bb_white_raw(2 * i));
-                                board_cur.black(i) <= unsigned(bb_black_raw(2 * i + 1) & bb_black_raw(2 * i));
-                            end loop;
+							for i in 0 to 5 loop
+								temp_bb := bb_white_raw(2 * i + 1) & bb_white_raw(2 * i);
+								board_cur.white(i) <= unsigned(temp_bb);
+
+								temp_bb := bb_black_raw(2 * i + 1) & bb_black_raw(2 * i);
+								board_cur.black(i) <= unsigned(temp_bb);
+							end loop;
                             board_cur.castling   <= reg_estado_lance(3 downto 0);
                             board_cur.ep_square  <= unsigned(reg_estado_lance(9 downto 4));
                             board_cur.side_white <= (avs_writedata(2) = '0');
@@ -300,7 +321,16 @@ begin
                     v_in_check := is_square_attacked(v_result_b, v_king_sq, not board_cur.side_white);
 
                     if not v_in_check then
-                        move_buffer(to_integer(legal_count)) <= eval_move;
+                        -- Store the move as {special, promo, to_sq, from_sq}
+                        -- in the RAM; the write actually lands one cycle
+                        -- later (see the dedicated RAM process below), long
+                        -- before the selection states read it back.
+                        move_we    <= '1';
+                        move_waddr <= legal_count;
+                        move_wdata <= std_logic_vector(eval_move.special)
+                                    & std_logic_vector(eval_move.promo)
+                                    & std_logic_vector(eval_move.to_sq)
+                                    & std_logic_vector(eval_move.from_sq);
                         legal_count <= legal_count + 1;
                         if mode1 = '0' and valid_found = '0'
                            and eval_move.from_sq = cand_from
@@ -380,8 +410,12 @@ begin
                         status_reg(4) <= '0';
                         qtd_lances_reg <= std_logic_vector(resize(legal_count, 32));
                         if mode1 = '1' then
-                            sel_idx <= resize(unsigned(lfsr_value) mod legal_count, 8);
-                            state   <= ST_PICK;
+                            -- Uniformly pick one of the legal moves using
+                            -- rejection sampling on the free-running LFSR
+                            -- instead of a variable 'mod' (which would infer
+                            -- a hardware divider). ST_PICK_WAIT keeps
+                            -- sampling until the value falls in range.
+                            state <= ST_PICK_WAIT;
                         else
                             status_reg(0) <= '1';
                             state <= ST_IDLE;
@@ -389,12 +423,51 @@ begin
                     end if;
 
                 ----------------------------------------------------------
-                when ST_PICK =>
-                    chosen_move   <= move_buffer(to_integer(sel_idx));
+                when ST_PICK_WAIT =>
+                    -- Replaces the old 'sel_idx <= lfsr_value mod legal_count'
+                    -- (which inferred a variable divider). The LFSR is
+                    -- maximal-length and seeded with 0x01, so it never
+                    -- produces 0; (value - 1) therefore ranges over 0..254 and
+                    -- maps one-to-one onto indices 0..legal_count-1 for any
+                    -- legal_count in 1..218. Values outside the range are
+                    -- rejected and a new sample is taken on the next cycle.
+                    v_lfsr_idx := unsigned(lfsr_value) - 1;
+                    if v_lfsr_idx < legal_count then
+                        move_raddr <= v_lfsr_idx;
+                        state      <= ST_PICK_RD;
+                    end if;
+
+                ----------------------------------------------------------
+                when ST_PICK_RD =>
+                    -- One cycle for the synchronous RAM read to land.
+                    state <= ST_PICK_USE;
+
+                ----------------------------------------------------------
+                when ST_PICK_USE =>
+                    chosen_move.from_sq <= unsigned(move_rdata(5 downto 0));
+                    chosen_move.to_sq   <= unsigned(move_rdata(11 downto 6));
+                    chosen_move.promo   <= unsigned(move_rdata(14 downto 12));
+                    chosen_move.special <= unsigned(move_rdata(17 downto 15));
                     status_reg(0) <= '1';
                     state <= ST_IDLE;
 
             end case;
+        end if;
+    end process;
+
+    ----------------------------------------------------------------------
+    -- Legal-move buffer: simple dual-port synchronous RAM (one write port,
+    -- one read port). Deliberately has no reset on move_ram/move_rdata so
+    -- Quartus can infer a single M4K block; the FSM never reads an entry
+    -- that was not written during the current scan.
+    ----------------------------------------------------------------------
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            if move_we = '1' then
+                move_ram(to_integer(move_waddr)) <= move_wdata;
+            end if;
+            move_rdata <= move_ram(to_integer(move_raddr));
         end if;
     end process;
 

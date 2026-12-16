@@ -67,7 +67,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
   </table>
   <table class="blueBar">
    <tr>
-    <td class="l">2026.11.12.22:17:49</td>
+    <td class="l">2026.12.16.05:31:31</td>
     <td class="r">Datasheet</td>
    </tr>
   </table>
@@ -148,9 +148,6 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
      <a href="#module_Audio_0"><b>Audio_0</b>
      </a> audio_dac_fifo 1.0.1
      <br/>&#160;&#160;
-     <a href="#module_VGA_0"><b>VGA_0</b>
-     </a> binary_vga_controller 1.0.1
-     <br/>&#160;&#160;
      <a href="#module_DM9000A"><b>DM9000A</b>
      </a> dm9000a 1.0.1
      <br/>&#160;&#160;
@@ -160,17 +157,8 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
      <a href="#module_sram_0"><b>sram_0</b>
      </a> sram_16bit_512k 1.0.1
      <br/>&#160;&#160;
-     <a href="#module_enc_0"><b>enc_0</b>
-     </a> enc 1.0
-     <br/>&#160;&#160;
-     <a href="#module_dec_0"><b>dec_0</b>
-     </a> dec 1.0
-     <br/>&#160;&#160;
-     <a href="#module_key_0"><b>key_0</b>
-     </a> key 1.0
-     <br/>&#160;&#160;
-     <a href="#module_User_HW_0"><b>User_HW_0</b>
-     </a> User_HW 1.0</span>
+     <a href="#module_Chess_HW_0"><b>Chess_HW_0</b>
+     </a> Chess_HW 1.0</span>
    </div>
   </div>
   <div style="width:100% ;  height:10px"> </div>
@@ -441,19 +429,6 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
    </tr>
    <tr>
     <td class="slavemodule">&#160;
-     <a href="#module_VGA_0"><b>VGA_0</b>
-     </a>
-    </td>
-    <td class="empty"></td>
-    <td class="empty"></td>
-   </tr>
-   <tr>
-    <td class="slaveb">avalon_slave_0&#160;</td>
-    <td class="addr"><span style="color:#989898">0x</span>01800000</td>
-    <td class="empty"></td>
-   </tr>
-   <tr>
-    <td class="slavemodule">&#160;
      <a href="#module_DM9000A"><b>DM9000A</b>
      </a>
     </td>
@@ -493,46 +468,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
    </tr>
    <tr>
     <td class="slavemodule">&#160;
-     <a href="#module_enc_0"><b>enc_0</b>
-     </a>
-    </td>
-    <td class="empty"></td>
-    <td class="empty"></td>
-   </tr>
-   <tr>
-    <td class="slaveb">avalon_slave_0&#160;</td>
-    <td class="addr"><span style="color:#989898">0x</span>00000000</td>
-    <td class="empty"></td>
-   </tr>
-   <tr>
-    <td class="slavemodule">&#160;
-     <a href="#module_dec_0"><b>dec_0</b>
-     </a>
-    </td>
-    <td class="empty"></td>
-    <td class="empty"></td>
-   </tr>
-   <tr>
-    <td class="slaveb">avalon_slave_0&#160;</td>
-    <td class="addr"><span style="color:#989898">0x</span>00000100</td>
-    <td class="empty"></td>
-   </tr>
-   <tr>
-    <td class="slavemodule">&#160;
-     <a href="#module_key_0"><b>key_0</b>
-     </a>
-    </td>
-    <td class="empty"></td>
-    <td class="empty"></td>
-   </tr>
-   <tr>
-    <td class="slaveb">avalon_slave_0&#160;</td>
-    <td class="addr"><span style="color:#989898">0x</span>00000200</td>
-    <td class="empty"></td>
-   </tr>
-   <tr>
-    <td class="slavemodule">&#160;
-     <a href="#module_User_HW_0"><b>User_HW_0</b>
+     <a href="#module_Chess_HW_0"><b>Chess_HW_0</b>
      </a>
     </td>
     <td class="empty"></td>
@@ -556,7 +492,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
        <a href="#module_merged_resets">merged_resets</a>
       </td>
       <td class="from">out_reset&#160;&#160;</td>
-      <td class="main" rowspan="93">clk_50</td>
+      <td class="main" rowspan="81">clk_50</td>
      </tr>
      <tr>
       <td class="to">&#160;&#160;clk_in_reset</td>
@@ -924,22 +860,6 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
       <td></td>
       <td class="from">clk&#160;&#160;</td>
       <td class="neighbor" rowspan="2">
-       <a href="#module_VGA_0">VGA_0</a>
-      </td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="to">&#160;&#160;clk</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="from">clk&#160;&#160;</td>
-      <td class="neighbor" rowspan="2">
        <a href="#module_DM9000A">DM9000A</a>
       </td>
      </tr>
@@ -947,22 +867,6 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
       <td></td>
       <td></td>
       <td class="to">&#160;&#160;clk</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="from">clk&#160;&#160;</td>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_User_HW_0">User_HW_0</a>
-      </td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="to">&#160;&#160;clock</td>
      </tr>
      <tr style="height:6px">
       <td></td>
@@ -1004,45 +908,13 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
       <td></td>
       <td class="from">clk&#160;&#160;</td>
       <td class="neighbor" rowspan="2">
-       <a href="#module_enc_0">enc_0</a>
+       <a href="#module_Chess_HW_0">Chess_HW_0</a>
       </td>
      </tr>
      <tr>
       <td></td>
       <td></td>
-      <td class="to">&#160;&#160;clock_sink</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="from">clk&#160;&#160;</td>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_dec_0">dec_0</a>
-      </td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="to">&#160;&#160;clock_sink</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="from">clk&#160;&#160;</td>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_key_0">key_0</a>
-      </td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="to">&#160;&#160;clock_sink</td>
+      <td class="to">&#160;&#160;clock</td>
      </tr>
     </table>
    </div>
@@ -3924,7 +3796,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
        <a href="#module_merged_resets">merged_resets</a>
       </td>
       <td class="from">out_reset&#160;&#160;</td>
-      <td class="main" rowspan="155">cpu_0</td>
+      <td class="main" rowspan="143">cpu_0</td>
      </tr>
      <tr>
       <td class="to">&#160;&#160;reset_n</td>
@@ -4591,22 +4463,6 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
       <td></td>
       <td></td>
       <td class="from">data_master&#160;&#160;</td>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_VGA_0">VGA_0</a>
-      </td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="to">&#160;&#160;avalon_slave_0</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="from">data_master&#160;&#160;</td>
       <td class="neighbor" rowspan="4">
        <a href="#module_DM9000A">DM9000A</a>
       </td>
@@ -4625,22 +4481,6 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
       <td></td>
       <td></td>
       <td class="to">&#160;&#160;avalon_slave_0_irq</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="from">data_master&#160;&#160;</td>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_User_HW_0">User_HW_0</a>
-      </td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="to">&#160;&#160;avalon_slave_0</td>
      </tr>
      <tr style="height:6px">
       <td></td>
@@ -4682,39 +4522,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
       <td></td>
       <td class="from">data_master&#160;&#160;</td>
       <td class="neighbor" rowspan="2">
-       <a href="#module_enc_0">enc_0</a>
-      </td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="to">&#160;&#160;avalon_slave_0</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="from">data_master&#160;&#160;</td>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_key_0">key_0</a>
-      </td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="to">&#160;&#160;avalon_slave_0</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td></td>
-      <td></td>
-      <td class="from">data_master&#160;&#160;</td>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_dec_0">dec_0</a>
+       <a href="#module_Chess_HW_0">Chess_HW_0</a>
       </td>
      </tr>
      <tr>
@@ -5173,7 +4981,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
        </tr>
        <tr>
         <td class="parametername">dataSlaveMapParam</td>
-        <td class="parametervalue">&lt;address-map&gt;&lt;slave name='enc_0.avalon_slave_0' start='0x0' end='0x100' /&gt;&lt;slave name='dec_0.avalon_slave_0' start='0x100' end='0x200' /&gt;&lt;slave name='key_0.avalon_slave_0' start='0x200' end='0x300' /&gt;&lt;slave name='sdram_0.s1' start='0x800000' end='0x1000000' /&gt;&lt;slave name='cfi_flash_0.uas' start='0x1400000' end='0x1800000' /&gt;&lt;slave name='VGA_0.avalon_slave_0' start='0x1800000' end='0x1A00000' /&gt;&lt;slave name='sram_0.avalon_slave_0' start='0x1A00000' end='0x1A80000' /&gt;&lt;slave name='cpu_0.jtag_debug_module' start='0x1A81000' end='0x1A81800' /&gt;&lt;slave name='epcs_controller.epcs_control_port' start='0x1A81800' end='0x1A82000' /&gt;&lt;slave name='uart_0.s1' start='0x1A82000' end='0x1A82020' /&gt;&lt;slave name='timer_0.s1' start='0x1A82020' end='0x1A82040' /&gt;&lt;slave name='timer_1.s1' start='0x1A82040' end='0x1A82060' /&gt;&lt;slave name='lcd_16207_0.control_slave' start='0x1A82060' end='0x1A82070' /&gt;&lt;slave name='led_red.s1' start='0x1A82070' end='0x1A82080' /&gt;&lt;slave name='led_green.s1' start='0x1A82080' end='0x1A82090' /&gt;&lt;slave name='button_pio.s1' start='0x1A82090' end='0x1A820A0' /&gt;&lt;slave name='switch_pio.s1' start='0x1A820A0' end='0x1A820B0' /&gt;&lt;slave name='SD_DAT.s1' start='0x1A820B0' end='0x1A820C0' /&gt;&lt;slave name='SD_CMD.s1' start='0x1A820C0' end='0x1A820D0' /&gt;&lt;slave name='SD_CLK.s1' start='0x1A820D0' end='0x1A820E0' /&gt;&lt;slave name='jtag_uart_0.avalon_jtag_slave' start='0x1A820E0' end='0x1A820E8' /&gt;&lt;slave name='ISP1362.hc' start='0x1A820E8' end='0x1A820F0' /&gt;&lt;slave name='ISP1362.dc' start='0x1A820F0' end='0x1A820F8' /&gt;&lt;slave name='DM9000A.avalon_slave_0' start='0x1A82100' end='0x1A82108' /&gt;&lt;slave name='sysid_qsys_0.control_slave' start='0x1A82108' end='0x1A82110' /&gt;&lt;slave name='Audio_0.avalon_slave_0' start='0x1A82110' end='0x1A82114' /&gt;&lt;slave name='SEG7_Display.avalon_slave_0' start='0x1A82114' end='0x1A82118' /&gt;&lt;slave name='User_HW_0.avalon_slave_0' start='0x1A90000' end='0x1A90080' /&gt;&lt;/address-map&gt;</td>
+        <td class="parametervalue">&lt;address-map&gt;&lt;slave name='sdram_0.s1' start='0x800000' end='0x1000000' /&gt;&lt;slave name='cfi_flash_0.uas' start='0x1400000' end='0x1800000' /&gt;&lt;slave name='sram_0.avalon_slave_0' start='0x1A00000' end='0x1A80000' /&gt;&lt;slave name='cpu_0.jtag_debug_module' start='0x1A81000' end='0x1A81800' /&gt;&lt;slave name='epcs_controller.epcs_control_port' start='0x1A81800' end='0x1A82000' /&gt;&lt;slave name='uart_0.s1' start='0x1A82000' end='0x1A82020' /&gt;&lt;slave name='timer_0.s1' start='0x1A82020' end='0x1A82040' /&gt;&lt;slave name='timer_1.s1' start='0x1A82040' end='0x1A82060' /&gt;&lt;slave name='lcd_16207_0.control_slave' start='0x1A82060' end='0x1A82070' /&gt;&lt;slave name='led_red.s1' start='0x1A82070' end='0x1A82080' /&gt;&lt;slave name='led_green.s1' start='0x1A82080' end='0x1A82090' /&gt;&lt;slave name='button_pio.s1' start='0x1A82090' end='0x1A820A0' /&gt;&lt;slave name='switch_pio.s1' start='0x1A820A0' end='0x1A820B0' /&gt;&lt;slave name='SD_DAT.s1' start='0x1A820B0' end='0x1A820C0' /&gt;&lt;slave name='SD_CMD.s1' start='0x1A820C0' end='0x1A820D0' /&gt;&lt;slave name='SD_CLK.s1' start='0x1A820D0' end='0x1A820E0' /&gt;&lt;slave name='jtag_uart_0.avalon_jtag_slave' start='0x1A820E0' end='0x1A820E8' /&gt;&lt;slave name='ISP1362.hc' start='0x1A820E8' end='0x1A820F0' /&gt;&lt;slave name='ISP1362.dc' start='0x1A820F0' end='0x1A820F8' /&gt;&lt;slave name='DM9000A.avalon_slave_0' start='0x1A82100' end='0x1A82108' /&gt;&lt;slave name='sysid_qsys_0.control_slave' start='0x1A82108' end='0x1A82110' /&gt;&lt;slave name='Audio_0.avalon_slave_0' start='0x1A82110' end='0x1A82114' /&gt;&lt;slave name='SEG7_Display.avalon_slave_0' start='0x1A82114' end='0x1A82118' /&gt;&lt;slave name='Chess_HW_0.avalon_slave_0' start='0x1A90000' end='0x1A90080' /&gt;&lt;/address-map&gt;</td>
        </tr>
        <tr>
         <td class="parametername">clockFrequency</td>
@@ -6044,7 +5852,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
        </tr>
        <tr>
         <td class="parametername">timestamp</td>
-        <td class="parametervalue">1794529069</td>
+        <td class="parametervalue">1797406290</td>
        </tr>
        <tr>
         <td class="parametername">AUTO_CLK_CLOCK_RATE</td>
@@ -6077,7 +5885,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
        </tr>
        <tr>
         <td class="parametername">TIMESTAMP</td>
-        <td class="parametervalue">1794529069</td>
+        <td class="parametervalue">1797406290</td>
        </tr>
       </table>
      </td>
@@ -6149,83 +5957,6 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
        <tr>
         <td class="parametername">CHANNEL_NUM</td>
         <td class="parametervalue">2</td>
-       </tr>
-       <tr>
-        <td class="parametername">AUTO_CLK_CLOCK_RATE</td>
-        <td class="parametervalue">50000000</td>
-       </tr>
-       <tr>
-        <td class="parametername">deviceFamily</td>
-        <td class="parametervalue">UNKNOWN</td>
-       </tr>
-       <tr>
-        <td class="parametername">generateLegacySim</td>
-        <td class="parametervalue">false</td>
-       </tr>
-      </table>
-     </td>
-    </tr>
-   </table>&#160;&#160;
-   <table class="flowbox">
-    <tr>
-     <td class="parametersbox">
-      <h2>Software Assignments</h2>(none)</td>
-    </tr>
-   </table>
-  </div>
-  <a name="module_VGA_0"> </a>
-  <div>
-   <hr/>
-   <h2>VGA_0</h2>binary_vga_controller v1.0.1
-   <br/>
-   <div class="greydiv">
-    <table class="connectionboxes">
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_clk_50">clk_50</a>
-      </td>
-      <td class="from">clk&#160;&#160;</td>
-      <td class="main" rowspan="8">VGA_0</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;clk</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_merged_resets">merged_resets</a>
-      </td>
-      <td class="from">out_reset&#160;&#160;</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;clk_reset</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_cpu_0">cpu_0</a>
-      </td>
-      <td class="from">data_master&#160;&#160;</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;avalon_slave_0</td>
-     </tr>
-    </table>
-   </div>
-   <br/>
-   <br/>
-   <table class="flowbox">
-    <tr>
-     <td class="parametersbox">
-      <h2>Parameters</h2>
-      <table>
-       <tr>
-        <td class="parametername">RAM_SIZE</td>
-        <td class="parametervalue">307200</td>
        </tr>
        <tr>
         <td class="parametername">AUTO_CLK_CLOCK_RATE</td>
@@ -6475,83 +6206,10 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
     </tr>
    </table>
   </div>
-  <a name="module_enc_0"> </a>
+  <a name="module_Chess_HW_0"> </a>
   <div>
    <hr/>
-   <h2>enc_0</h2>enc v1.0
-   <br/>
-   <div class="greydiv">
-    <table class="connectionboxes">
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_cpu_0">cpu_0</a>
-      </td>
-      <td class="from">data_master&#160;&#160;</td>
-      <td class="main" rowspan="8">enc_0</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;avalon_slave_0</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_merged_resets">merged_resets</a>
-      </td>
-      <td class="from">out_reset&#160;&#160;</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;reset_sink</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_clk_50">clk_50</a>
-      </td>
-      <td class="from">clk&#160;&#160;</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;clock_sink</td>
-     </tr>
-    </table>
-   </div>
-   <br/>
-   <br/>
-   <table class="flowbox">
-    <tr>
-     <td class="parametersbox">
-      <h2>Parameters</h2>
-      <table>
-       <tr>
-        <td class="parametername">AUTO_CLOCK_SINK_CLOCK_RATE</td>
-        <td class="parametervalue">50000000</td>
-       </tr>
-       <tr>
-        <td class="parametername">deviceFamily</td>
-        <td class="parametervalue">UNKNOWN</td>
-       </tr>
-       <tr>
-        <td class="parametername">generateLegacySim</td>
-        <td class="parametervalue">false</td>
-       </tr>
-      </table>
-     </td>
-    </tr>
-   </table>&#160;&#160;
-   <table class="flowbox">
-    <tr>
-     <td class="parametersbox">
-      <h2>Software Assignments</h2>(none)</td>
-    </tr>
-   </table>
-  </div>
-  <a name="module_dec_0"> </a>
-  <div>
-   <hr/>
-   <h2>dec_0</h2>dec v1.0
+   <h2>Chess_HW_0</h2>Chess_HW v1.0
    <br/>
    <div class="greydiv">
     <table class="connectionboxes">
@@ -6560,153 +6218,7 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
        <a href="#module_clk_50">clk_50</a>
       </td>
       <td class="from">clk&#160;&#160;</td>
-      <td class="main" rowspan="8">dec_0</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;clock_sink</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_merged_resets">merged_resets</a>
-      </td>
-      <td class="from">out_reset&#160;&#160;</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;reset_sink</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_cpu_0">cpu_0</a>
-      </td>
-      <td class="from">data_master&#160;&#160;</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;avalon_slave_0</td>
-     </tr>
-    </table>
-   </div>
-   <br/>
-   <br/>
-   <table class="flowbox">
-    <tr>
-     <td class="parametersbox">
-      <h2>Parameters</h2>
-      <table>
-       <tr>
-        <td class="parametername">AUTO_CLOCK_SINK_CLOCK_RATE</td>
-        <td class="parametervalue">50000000</td>
-       </tr>
-       <tr>
-        <td class="parametername">deviceFamily</td>
-        <td class="parametervalue">UNKNOWN</td>
-       </tr>
-       <tr>
-        <td class="parametername">generateLegacySim</td>
-        <td class="parametervalue">false</td>
-       </tr>
-      </table>
-     </td>
-    </tr>
-   </table>&#160;&#160;
-   <table class="flowbox">
-    <tr>
-     <td class="parametersbox">
-      <h2>Software Assignments</h2>(none)</td>
-    </tr>
-   </table>
-  </div>
-  <a name="module_key_0"> </a>
-  <div>
-   <hr/>
-   <h2>key_0</h2>key v1.0
-   <br/>
-   <div class="greydiv">
-    <table class="connectionboxes">
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_clk_50">clk_50</a>
-      </td>
-      <td class="from">clk&#160;&#160;</td>
-      <td class="main" rowspan="8">key_0</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;clock_sink</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_merged_resets">merged_resets</a>
-      </td>
-      <td class="from">out_reset&#160;&#160;</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;reset_sink</td>
-     </tr>
-     <tr style="height:6px">
-      <td></td>
-     </tr>
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_cpu_0">cpu_0</a>
-      </td>
-      <td class="from">data_master&#160;&#160;</td>
-     </tr>
-     <tr>
-      <td class="to">&#160;&#160;avalon_slave_0</td>
-     </tr>
-    </table>
-   </div>
-   <br/>
-   <br/>
-   <table class="flowbox">
-    <tr>
-     <td class="parametersbox">
-      <h2>Parameters</h2>
-      <table>
-       <tr>
-        <td class="parametername">AUTO_CLOCK_SINK_CLOCK_RATE</td>
-        <td class="parametervalue">50000000</td>
-       </tr>
-       <tr>
-        <td class="parametername">deviceFamily</td>
-        <td class="parametervalue">UNKNOWN</td>
-       </tr>
-       <tr>
-        <td class="parametername">generateLegacySim</td>
-        <td class="parametervalue">false</td>
-       </tr>
-      </table>
-     </td>
-    </tr>
-   </table>&#160;&#160;
-   <table class="flowbox">
-    <tr>
-     <td class="parametersbox">
-      <h2>Software Assignments</h2>(none)</td>
-    </tr>
-   </table>
-  </div>
-  <a name="module_User_HW_0"> </a>
-  <div>
-   <hr/>
-   <h2>User_HW_0</h2>User_HW v1.0
-   <br/>
-   <div class="greydiv">
-    <table class="connectionboxes">
-     <tr>
-      <td class="neighbor" rowspan="2">
-       <a href="#module_clk_50">clk_50</a>
-      </td>
-      <td class="from">clk&#160;&#160;</td>
-      <td class="main" rowspan="8">User_HW_0</td>
+      <td class="main" rowspan="8">Chess_HW_0</td>
      </tr>
      <tr>
       <td class="to">&#160;&#160;clock</td>
@@ -6769,8 +6281,8 @@ div.greydiv { vertical-align:top ; text-align:center ; background:#eeeeee ; bord
   </div>
   <table class="blueBar">
    <tr>
-    <td class="l">generation took 0,00 seconds</td>
-    <td class="r">rendering took 0,16 seconds</td>
+    <td class="l">generation took 0,01 seconds</td>
+    <td class="r">rendering took 0,17 seconds</td>
    </tr>
   </table>
  </body>

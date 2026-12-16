@@ -42,15 +42,6 @@
 			audio_0_oAUD_BCK                     : out   std_logic;                                        -- oAUD_BCK
 			audio_0_oAUD_XCK                     : out   std_logic;                                        -- oAUD_XCK
 			audio_0_iCLK_18_4                    : in    std_logic                     := 'X';             -- iCLK_18_4
-			vga_0_VGA_R                          : out   std_logic_vector(9 downto 0);                     -- VGA_R
-			vga_0_VGA_G                          : out   std_logic_vector(9 downto 0);                     -- VGA_G
-			vga_0_VGA_B                          : out   std_logic_vector(9 downto 0);                     -- VGA_B
-			vga_0_VGA_HS                         : out   std_logic;                                        -- VGA_HS
-			vga_0_VGA_VS                         : out   std_logic;                                        -- VGA_VS
-			vga_0_VGA_SYNC                       : out   std_logic;                                        -- VGA_SYNC
-			vga_0_VGA_BLANK                      : out   std_logic;                                        -- VGA_BLANK
-			vga_0_VGA_CLK                        : out   std_logic;                                        -- VGA_CLK
-			vga_0_iCLK_25                        : in    std_logic                     := 'X';             -- iCLK_25
 			dm9000a_iOSC_50                      : in    std_logic                     := 'X';             -- iOSC_50
 			dm9000a_ENET_DATA                    : inout std_logic_vector(15 downto 0) := (others => 'X'); -- ENET_DATA
 			dm9000a_ENET_CMD                     : out   std_logic;                                        -- ENET_CMD
