@@ -105,6 +105,29 @@ static const char *status_name(const hw_result_t *r, lcd_game_status_t *lcd_stat
     return "REGULAR";
 }
 
+/* Resets game_board/game_active to a fresh standard position and refreshes
+ * the LCD accordingly, without writing anything to a socket. Shared by the
+ * "NEW" command and by ChessServerTask's accept loop: the server's game
+ * state is static and survives across TCP connections, so a client that
+ * connects without sending "NEW" first (e.g. after a previous session ended
+ * or was dropped mid-game) must not have its moves judged against whatever
+ * position that earlier session left behind. */
+static void reset_game_state(void)
+{
+    hw_result_t  opening;
+    lcd_game_status_t lcd_status;
+
+    chess_board_init_standard(&game_board);
+    game_active = 1;
+
+    /* Query hardware for White's legal-move count in the starting position
+     * (20, by the rules of chess) instead of hardcoding it, so the LCD
+     * always reflects what the accelerator actually computed. */
+    chess_hw_run(&game_board, NULL, 0, &opening);
+    status_name(&opening, &lcd_status);
+    lcd_display_update(opening.move_count, lcd_status);
+}
+
 static void handle_move(int fd, const char *uci)
 {
     hw_move_t   candidate;
@@ -171,19 +194,8 @@ static void handle_move(int fd, const char *uci)
 static void handle_command(int fd, char *line)
 {
     if (strncmp(line, "NEW", 3) == 0) {
-        hw_result_t  opening;
-        lcd_game_status_t lcd_status;
-
-        chess_board_init_standard(&game_board);
-        game_active = 1;
+        reset_game_state();
         send_line(fd, "OK\n");
-
-        /* Query hardware for White's legal-move count in the starting
-         * position (20, by the rules of chess) instead of hardcoding it, so
-         * the LCD always reflects what the accelerator actually computed. */
-        chess_hw_run(&game_board, NULL, 0, &opening);
-        status_name(&opening, &lcd_status);
-        lcd_display_update(opening.move_count, lcd_status);
     } else if (strncmp(line, "MOVE ", 5) == 0) {
         handle_move(fd, line + 5);
     } else {
@@ -229,6 +241,7 @@ void ChessServerTask(void)
             continue;
         }
         printf("[chess_server] client connected from %s\n", inet_ntoa(incoming_addr.sin_addr));
+        reset_game_state();
 
         line_len = 0;
         for (;;) {

@@ -1,0 +1,316 @@
+TESTE DO LADO DE2 (VHDL + NIOS II) - PASSO A PASSO
+====================================================
+
+Contexto: o VHDL (DE2_NET_WebServer/ip/Chess_HW/) e o C do Nios II
+(DE2_NET_WebServer/software/chess_server/) foram escritos e conferidos à mão
+contra a implementação de referência em Go (client/internal/chess), mas
+NUNCA foram compilados, simulados ou rodados em hardware real (não havia
+Quartus/Nios II/ModelSim na máquina onde foram escritos). Este roteiro
+assume que você está agora na máquina com Quartus II 13.0sp1 + Nios II SBT
+for Eclipse instalados, com a placa DE2 (Cyclone II EP2C35F672C6) e um cabo
+Ethernet disponíveis.
+
+Siga as partes na ordem. Cada parte diz o que fazer e como saber se deu
+certo antes de ir para a próxima.
+
+
+PARTE A - Integrar o Chess_HW no Qsys
+--------------------------------------
+1. Copie a pasta inteira "projeto-final/DE2_NET_WebServer/" para a máquina
+   com Quartus (ou garanta que o repositório git esteja sincronizado lá).
+2. Abra "DE2_NET_WebServer/DE2_NET.qpf" no Quartus II 13.0sp1.
+3. Abra "system_0.qsys" (Tools > Qsys, ou duplo clique no arquivo).
+4. ANTES de adicionar o componente novo, cheque o arquivo
+   "ip/Chess_HW/Chess_HW_hw.tcl": a primeira linha de código é
+       package require -exact qsys 13.1
+   O Quartus 13.0sp1 normalmente traz o pacote "qsys 13.0" (os outros
+   componentes do projeto, em ip/DM9000A, ip/SEG7_LUT_8 etc., são do
+   Component Editor 11.1sp1, mais antigos ainda). Se o Qsys reclamar ao
+   tentar carregar o componente ("can't find package qsys 13.1" ou
+   similar), edite essa linha para "13.0" (ou troque "-exact" por nada,
+   deixando so "package require qsys 13.1") e tente de novo. Isso é
+   esperado ser necessário - não é um bug no VHDL, é só a tcl do
+   componente ter sido escrita sem acesso a uma instalação real do Qsys
+   para conferir a versão exata.
+5. No Qsys, remova a instância "User_HW_0" (ela é o periférico antigo de 8
+   bits que o Chess_HW substitui).
+6. IP Catalog > clique com o botão direito > "Add content..." (ou
+   "Component Editor"), aponte para
+   "DE2_NET_WebServer/ip/Chess_HW/Chess_HW_hw.tcl". O componente deve
+   aparecer na categoria padrão com o nome "Chess_HW".
+7. Adicione uma instância ao sistema; ela deve ficar com o nome
+   "Chess_HW_0" (se vier com outro nome, renomeie para "Chess_HW_0" - o
+   driver C em chess_hw_driver.c espera a macro CHESS_HW_0_BASE gerada a
+   partir desse nome exato).
+8. Conecte:
+   - Chess_HW_0.clock  -> clk_50.clk (mesmo clock que os demais periféricos)
+   - Chess_HW_0.reset  -> o reset do sistema
+   - Chess_HW_0.avalon_slave_0 -> cpu_0 (data master)
+9. Endereço base: o User_HW_0 que você removeu ocupava
+   0x1A90000-0x1A9007F (0x80 bytes = 32 palavras de 32 bits). O Chess_HW
+   usa 29 palavras (0x00 a 0x1C), então cabe exatamente nesse espaço -
+   você pode simplesmente reatribuir o mesmo endereço base ao Chess_HW_0
+   (Qsys > System > Assign Base Addresses, ou arraste na coluna de
+   endereços). Qualquer endereço livre serve, mas reaproveitar esse é o
+   caminho de menor atrito.
+10. System > Assign Base Addresses, depois Generate > Generate HDL...
+    Confirme que a geração termina sem erro (preste atenção em qualquer
+    aviso sobre o Chess_HW; é o componente novo, então é onde um erro de
+    nome de porta/width apareceria primeiro).
+
+COMO SABER QUE DEU CERTO: Qsys fecha a geração sem erros, e no "System
+Contents" do Qsys você vê "Chess_HW_0" conectado a cpu_0 com uma faixa de
+endereço de 29+ palavras, sem sobreposição com outro periférico (o Qsys
+acusaria conflito de endereço na hora, em vermelho).
+
+
+PARTE B - Compilar o projeto Quartus e gravar a placa
+-------------------------------------------------------
+1. De volta no Quartus (projeto "DE2_NET.qpf"), Processing > Start
+   Compilation.
+2. Isso recompila a FPGA inteira (Fitter + Assembler); pode levar alguns
+   minutos no Cyclone II EP2C35. Erros nesta etapa quase sempre vêm de:
+   - erro de sintaxe VHDL em chess_pkg.vhd / bitboard_movegen.vhd /
+     chess_accel_avalon.vhd / lfsr_selector.vhd (veja a mensagem de erro,
+     ela aponta arquivo:linha);
+   - o Fitter reclamando que o desenho não cabe no dispositivo (pouco
+     provável para este tamanho de acelerador, mas o scan de 64x64
+     posições descrito em chess_accel_avalon.vhd pode ser mais lento/maior
+     do que o esperado - se o relatório de timing (TimeQuest) reportar
+     slack negativo envolvendo sinais do Chess_HW, é esse FSM que está
+     apertado, não o resto do sistema).
+3. Após compilar com sucesso, Tools > Programmer, carregue o arquivo
+   ".sof" gerado (output_files/DE2_NET.sof), conecte o cabo USB-Blaster na
+   DE2 e grave (Start).
+
+COMO SABER QUE DEU CERTO: compilação termina "Full Compilation was
+successful" e o Programmer reporta 100% ao gravar, sem erro de
+verificação.
+
+
+PARTE C - Criar o projeto Nios II (BSP + aplicação)
+------------------------------------------------------
+1. Abra o Nios II Software Build Tools for Eclipse (vem junto do Quartus
+   13.0sp1).
+2. File > New > Nios II Application and BSP from Template.
+3. Em "SOPC Information File Name", aponte para o ".sopcinfo" gerado pela
+   compilação da Parte B (fica ao lado do .qpf, algo como
+   "DE2_NET.sopcinfo" ou "system_0.sopcinfo" dependendo de como o Qsys
+   nomeou a saída - escolha o que corresponder ao sistema que você acabou
+   de gerar).
+4. Template: "Blank Project". Dê um nome ao projeto (ex.: "chess_server").
+   Isso cria os dois projetos Eclipse ("chess_server" e
+   "chess_server_bsp").
+5. No projeto BSP (clique direito > Nios II > BSP Editor, ou
+   System Library Properties):
+   - Operating System: "Micrium MicroC/OS-II".
+   - Aba "Connectivity" (ou equivalente): habilite a "NicheStack TCP/IP
+     Stack - Nios II Edition" (ALT_INICHE), com o driver Ethernet do
+     DM9000A selecionado (a interface já existente no sistema, instância
+     "DM9000A"/"dm9000a_0" conforme o Qsys).
+   - Ajuste os parâmetros de pilha/stack conforme o padrão do tutorial
+     "Nios II Software Developer's Handbook", cap. 9 ("Ethernet & the
+     TCP/IP Stack") - são os mesmos ajustes que os projetos antigos
+     software/a2 e software/AES (já removidos do repo) usavam.
+   - Gere o BSP ("Generate").
+6. Copie (ou adicione como pasta linkada) todos os arquivos de
+   "DE2_NET_WebServer/software/chess_server/" para dentro do projeto de
+   aplicação "chess_server" no Eclipse: main.c, tcp_chess_server.c/.h,
+   chess_hw_driver.c/.h, lcd_display.c/.h, dm9000a.c/.h, dm9000a_regs.h,
+   network_utilities.c/.h, network_config.h, alt_error_handler.c/.h,
+   basic_io.h, SSS_DE2_115.c/.h.
+7. Project > Build Project (tanto o BSP quanto a aplicação).
+
+ERROS DE COMPILAÇÃO C MAIS PROVÁVEIS NESTA ETAPA (e o que significam):
+   - "CHESS_HW_0_BASE" ou "LCD_16207_0_BASE" indefinido em
+     chess_hw_driver.c / lcd_display.c -> o BSP não foi gerado a partir do
+     .sopcinfo atualizado (volte à Parte A/C.3-C.5), ou o componente não
+     ficou com o nome exato "Chess_HW_0" no Qsys.
+   - Erros de macro/tipo vindos de "includes.h" / "ipport.h" / "tcpport.h"
+     -> normalmente indica que o BSP não tem o MicroC/OS-II e/ou o
+     NicheStack habilitados (volte ao passo 5).
+   - Erro de link mencionando símbolos do DM9000A -> confirme que o driver
+     Ethernet do BSP está mesmo apontando para a instância DM9000A deste
+     sistema (e não para outra, caso o Qsys tenha mais de um periférico de
+     rede).
+
+COMO SABER QUE DEU CERTO: build termina sem erro e gera o .elf da
+aplicação.
+
+
+PARTE D - Rodar e conferir o console antes de qualquer client
+-----------------------------------------------------------------
+1. Conecte a DE2 (JTAG + Ethernet), clique direito no projeto de aplicação
+   > Run As > Nios II Hardware.
+2. Abra o console (Nios II Console / JTAG UART) e confira, nesta ordem:
+   a) "Chess accelerator server starting up" (de main.c)
+   b) o endereço IP obtido (estático, conforme
+      software/chess_server/network_config.h: 10.3.2.175/255.255.255.0,
+      gateway 10.3.2.254 - ajuste esses valores ANTES de compilar o BSP se
+      sua rede for diferente, ou habilite DHCP_CLIENT no BSP para ignorar
+      esses valores fixos)
+   c) "[main] NicheStack ready, starting chess TCP server on port 2000"
+   d) o LCD 16x2 da placa deve mostrar "Chess DE2 ready" nesse ponto, e
+      depois de qualquer "NEW" a linha "VALID: XXX" / status do jogo (veja
+      PARTE E).
+
+SE TRAVAR ANTES DE (b): problema de inicialização de rede/DM9000A (cabo,
+link físico, ou configuração de driver na Parte C.5).
+SE TRAVAR ENTRE (b) E (c): raro - checar se a tarefa TK_NEWTASK foi mesmo
+registrada (stack size, prioridade em main.c).
+SE NÃO CHEGAR A LUGAR NENHUM (sem print algum): o .sof pode não ter sido
+gravado de fato, ou a aplicação não está rodando sobre o sistema certo -
+confira no Programmer se o chain description bate com a placa.
+
+
+PARTE E - Teste funcional via TCP, com o client Go real
+------------------------------------------------------------
+Use o client já compilado e testado (client/, em Go). Rode-o num terminal
+contra o IP/porta impressos no console JTAG (porta é sempre 2000, fixa em
+tcp_chess_server.h):
+
+    cd projeto-final/client
+    go run . -tcp -host 10.3.2.175 -port 2000
+
+Roteiro de verificação, do mais simples ao mais exigente:
+
+1. Posição inicial: ao conectar/"New Game" na UI (que manda "NEW\n"), o
+   servidor deve responder "OK\n" e o LCD deve mostrar "VALID: 20" /
+   "REGULAR" (20 é o número de lances legais na posição inicial do
+   xadrez - é um valor bem conhecido, também usado como primeiro caso do
+   teste Go "TestPerftInitialPosition" em
+   client/internal/chess/board_test.go). Se o LCD mostrar qualquer outro
+   número aqui, há um bug de geração de lances (prováveis suspeitos:
+   generate_targets para peão em bitboard_movegen.vhd, ou o loop ST_SQUARE
+   /ST_BIT do FSM em chess_accel_avalon.vhd).
+
+2. Jogue um lance óbvio e válido (ex. e2e4 pela UI). Confirme:
+   - o servidor responde "OK <lance_das_pretas> <status> <contagem>\n";
+   - a peça branca realmente andou na tela e a peça preta respondeu com um
+     lance legal (abra o console do servidor/JTAG, ele também imprime
+     "[chess_server] client connected..." etc. - útil para depurar se a UI
+     parecer travada esperando resposta);
+   - o LCD atualizou tanto a contagem quanto o status.
+
+3. Teste um lance ilegal de propósito (ex. mover o peão de e2 direto para
+   e5, ou mover uma peça que não existe naquela casa). Confirme que o
+   servidor responde "INVALID <contagem>\n", o LCD mostra "INVALID", e o
+   turno NÃO avança (a mesma posição continua esperando um lance válido).
+
+4. Xeque-mate forçado (mate do pastor / fool's mate), 4 lances, útil
+   porque é determinístico e rápido de reproduzir manualmente na UI:
+       1. f2f3   (branco)
+       2. e7e5   (preto responde - pode não ser exatamente este, já que
+                  o lance das pretas é sorteado por hardware; se o preto
+                  responder outra coisa, improvise lances brancos até
+                  conseguir abrir o camino da dama preta para h4, ou
+                  repita a tentativa até calhar de novo - o importante é
+                  checar que ALGUM xeque-mate em algum momento emite "END
+                  CHECKMATE 0")
+       3. g2g4
+       4. (branco expõe o rei; se a dama preta em d8 alcançar h4, é mate)
+   O ponto não é reproduzir exatamente essa sequência (a resposta das
+   pretas é aleatória), e sim confirmar que, quando uma posição de
+   xeque-mate É alcançada, o servidor responde
+   "END CHECKMATE 0\n", o LCD mostra "CHECKMATE", e uma nova mensagem
+   "MOVE ..." nessa conexão deve voltar "INVALID" (jogo encerrado) até um
+   novo "NEW".
+
+
+PARTE F - Teste de posições difíceis (roque, en passant, promoção,
+afogamento) SEM depender do TCP
+---------------------------------------------------------------------
+O protocolo TCP (NEW / MOVE) só permite começar da posição inicial padrão
+e jogar lance a lance - não dá para carregar uma posição arbitrária (tipo
+um FEN de teste) through dele. Para validar roque, en passant, promoção e
+afogamento de forma rápida e determinística (sem ter que jogar uma partida
+inteira até calhar nessas situações), o caminho mais direto é escrever um
+pequeno programa de teste em C que chama chess_hw_driver.c diretamente,
+carregando posições conhecidas na mão e imprimindo o resultado no console
+JTAG - sem nenhuma pilha de rede envolvida. Isso também isola se um
+eventual bug está no acelerador VHDL ou na camada de rede/protocolo.
+
+Crie um app Nios II separado (ou um modo extra em main.c atrás de uma
+flag) com algo como:
+
+    #include <stdio.h>
+    #include "chess_hw_driver.h"
+
+    static void set_bit(uint64_t *bb, int sq) { *bb |= (1ULL << sq); }
+
+    int main(void) {
+        chess_board_t b = {0};
+        hw_result_t r;
+
+        /* Kiwipete: r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R
+         * w KQkq - 0 1  -- mesma posicao do teste Go
+         * TestPerftKiwipete, esperado: 48 lances legais para as brancas. */
+        /* ... preencha b.bb[0][...] / b.bb[1][...] com as bitboards dessa
+         * posicao (pode gerar os valores hex com um script Go/Python a
+         * partir de board.go, ou montar bit a bit) ... */
+        b.side_white = 1;
+        b.castling = CASTLE_ALL;
+        b.en_passant = NO_EN_PASSANT;
+
+        chess_hw_run(&b, NULL, 0, &r);
+        printf("Kiwipete: move_count=%d (esperado 48), check=%d\n",
+               r.move_count, r.check);
+
+        return 0;
+    }
+
+Monte, da mesma forma, os outros casos já cobertos pelos testes Go em
+client/internal/chess/board_test.go (eles são a referência "já testada e
+aprovada" contra a qual conferir o hardware):
+
+  - Posicao inicial:            esperar move_count = 20
+  - Kiwipete (FEN acima):       esperar move_count = 48
+                                 (testa roque, en passant, promocao e
+                                 pinos, tudo de uma vez)
+  - Afogamento (stalemate):
+      FEN "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"
+      esperar move_count = 0, stalemate = 1, checkmate = 0, check = 0
+  - En passant + promocao:
+      FEN "4k3/3P4/8/4pP2/8/8/8/4K3 w - e6 0 1"
+      chamar chess_hw_run com candidate = {from=f5, to=e6} (lance
+      "f5e6"): esperar valid=1, e o lance escolhido (REG_LANCE_ESCOLHIDO)
+      com special = SPECIAL_EN_PASSANT
+
+Esses quatro casos, batendo com os números acima, cobrem exatamente as
+partes "arriscadas" do enunciado: contagem de lances, roque, en passant e
+promoção, além de detecção de afogamento/xeque-mate - tudo descrito como
+"Known simplifications / things to double-check" no
+IMPLEMENTACAO_DE2.md. Se os quatro baterem, o risco residual do
+acelerador em si fica baixo; se algum não bater, o printf no console JTAG
+já diz exatamente qual caso e qual contagem saiu errada, o que facilita
+achar o bug em bitboard_movegen.vhd (geração de alvo) ou
+chess_accel_avalon.vhd (FSM/roque/promoção) sem precisar reabrir o
+ModelSim.
+
+
+PARTE G - (opcional, mas recomendado se sobrar tempo) Simulação em
+ModelSim antes de ir para hardware
+-----------------------------------------------------------------------
+Se o ModelSim-Altera (que vem com o Quartus 13.0sp1) estiver disponível,
+rodar um testbench simples em cima de chess_accel_avalon.vhd (instanciando
+o componente sozinho, sem o Nios II) para os mesmos quatro casos da PARTE
+F é mais rápido de iterar do que recompilar a FPGA inteira a cada
+tentativa - vale a pena fazer isso primeiro, e só depois gravar a placa.
+Não existe testbench pronto neste repositório; teria que ser escrito do
+zero (um processo VHDL que força avs_address/avs_write/avs_writedata e lê
+avs_readdata, chaveando START/MODO).
+
+
+CHECKLIST FINAL ANTES DA DEMONSTRAÇÃO AO VIVO
+------------------------------------------------
+[ ] Qsys gera sem erro com Chess_HW_0 no lugar de User_HW_0 (Parte A)
+[ ] Quartus compila "Full Compilation successful" e grava o .sof (Parte B)
+[ ] BSP + aplicação Nios II compilam sem erro (Parte C)
+[ ] Console JTAG mostra IP + "listening on TCP port 2000" (Parte D)
+[ ] client Go conecta, "NEW" funciona, LCD mostra "VALID: 20"/"REGULAR"
+    (Parte E.1)
+[ ] um lance válido anda e recebe resposta das pretas (Parte E.2)
+[ ] um lance inválido é rejeitado sem avançar o turno (Parte E.3)
+[ ] algum xeque-mate observado termina a partida corretamente (Parte E.4)
+[ ] os 4 casos de referência (inicial=20, kiwipete=48, stalemate=0,
+    en passant/promocao) batem via harness standalone (Parte F)

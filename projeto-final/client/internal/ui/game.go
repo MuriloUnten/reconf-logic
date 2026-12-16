@@ -334,6 +334,18 @@ func (g *Game) startConnect() {
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 		defer cancel()
 		c, dialErr := netclient.NewTCPClient(ctx, host, port, 5*time.Second)
+		if dialErr == nil {
+			// The server keeps its game state across TCP connections (it only
+			// resets on an explicit "NEW"), so without this the local board
+			// here could start fresh while the server is still mid- or
+			// post- a previous game -- every subsequent move would then be
+			// judged against a position the UI never shows.
+			if resetErr := c.Reset(ctx); resetErr != nil {
+				_ = c.Close()
+				g.results <- asyncResult{kind: kindConnect, err: fmt.Errorf("connected but failed to sync new game: %w", resetErr)}
+				return
+			}
+		}
 		g.results <- asyncResult{kind: kindConnect, tcpClient: c, err: dialErr}
 	}()
 }
