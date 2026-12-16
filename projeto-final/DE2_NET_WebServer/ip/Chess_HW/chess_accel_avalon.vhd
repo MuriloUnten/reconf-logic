@@ -109,7 +109,8 @@ architecture rtl of Chess_HW is
 
     type state_t is (
         ST_IDLE, ST_SQUARE, ST_BIT, ST_EVAL,
-        ST_CASTLE_K, ST_CASTLE_Q, ST_FINISH,
+        ST_CASTLE_K, ST_CASTLE_K1, ST_CASTLE_K2,
+        ST_CASTLE_Q, ST_CASTLE_Q1, ST_CASTLE_Q2, ST_FINISH,
         ST_PICK_WAIT, ST_PICK_RD, ST_PICK_USE
     );
     signal state      : state_t := ST_IDLE;
@@ -156,8 +157,15 @@ begin
         variable cur_own_bb : bitboard_array_t;
         variable v_cls      : move_class_t;
         variable v_result_b : board_t;
-        variable v_king_sq  : square_t;
-        variable v_in_check : boolean;
+        variable v_attack_b : board_t;
+        variable v_attack_own : bitboard_array_t;
+        variable v_attack_sq : square_t;
+        variable v_ray_sq   : square_t;
+        variable v_ray_occ  : bitboard_t;
+        variable v_diag     : bitboard_t;
+        variable v_ortho    : bitboard_t;
+        variable v_attacked : boolean;
+        variable v_pt       : integer;
         variable v_check    : boolean;
         variable v_lfsr_idx : unsigned(7 downto 0);
 		variable temp_bb : std_logic_vector(63 downto 0);
@@ -207,6 +215,98 @@ begin
                 cur_own_bb := board_cur.black;
             end if;
 
+            ------------------------------------------------------------------
+            -- One shared sliding-ray pair (diag/ortho) and one shared
+            -- attacker evaluation per cycle. VHDL functions are inlined per
+            -- call site, so the old design built a separate pair of ray
+            -- generators for generate_targets plus every is_square_attacked
+            -- call (16 ray-caster copies). Now the FSM sequences target
+            -- generation, king-safety, castling and check over different
+            -- states and feeds a muxed board/square into one ray-caster pair.
+            ------------------------------------------------------------------
+            if state = ST_SQUARE or state = ST_EVAL
+               or state = ST_CASTLE_K or state = ST_CASTLE_K1
+               or state = ST_CASTLE_K2 or state = ST_CASTLE_Q
+               or state = ST_CASTLE_Q1 or state = ST_CASTLE_Q2
+               or state = ST_FINISH then
+                v_attack_b := board_cur;
+                if state = ST_EVAL then
+                    v_result_b := apply_move(board_cur, eval_move);
+                    v_attack_b := v_result_b;
+                end if;
+
+                if state = ST_SQUARE then
+                    v_ray_sq := cur_sq;
+                else
+                    -- Own pieces are always the side that is moving in this
+                    -- run, both on board_cur and on the post-move board
+                    -- (whose side_white has been flipped by apply_move).
+                    if board_cur.side_white then
+                        v_attack_own := v_attack_b.white;
+                    else
+                        v_attack_own := v_attack_b.black;
+                    end if;
+                    v_attack_sq := king_square(v_attack_own);
+
+                    -- Castling checks override the target square: first the
+                    -- king's home square e, then the intermediate/destination
+                    -- files.
+                    case state is
+                        when ST_CASTLE_K | ST_CASTLE_Q =>
+                            if board_cur.side_white then
+                                v_attack_sq := make_square(4, 0);
+                            else
+                                v_attack_sq := make_square(4, 7);
+                            end if;
+                        when ST_CASTLE_K1 => -- f-file
+                            if board_cur.side_white then
+                                v_attack_sq := make_square(5, 0);
+                            else
+                                v_attack_sq := make_square(5, 7);
+                            end if;
+                        when ST_CASTLE_K2 => -- g-file
+                            if board_cur.side_white then
+                                v_attack_sq := make_square(6, 0);
+                            else
+                                v_attack_sq := make_square(6, 7);
+                            end if;
+                        when ST_CASTLE_Q1 => -- d-file
+                            if board_cur.side_white then
+                                v_attack_sq := make_square(3, 0);
+                            else
+                                v_attack_sq := make_square(3, 7);
+                            end if;
+                        when ST_CASTLE_Q2 => -- c-file
+                            if board_cur.side_white then
+                                v_attack_sq := make_square(2, 0);
+                            else
+                                v_attack_sq := make_square(2, 7);
+                            end if;
+                        when others =>
+                            null;
+                    end case;
+                    v_ray_sq := v_attack_sq;
+                end if;
+
+                v_ray_occ := occupancy(v_attack_b.white) or occupancy(v_attack_b.black);
+                v_diag    := sliding_attacks_diag(v_ray_sq, v_ray_occ);
+                v_ortho   := sliding_attacks_ortho(v_ray_sq, v_ray_occ);
+
+                if state = ST_SQUARE then
+                    v_attacked := false;
+                else
+                    v_attacked := is_square_attacked(v_attack_b, v_attack_sq,
+                                                     not board_cur.side_white,
+                                                     v_diag, v_ortho);
+                end if;
+            else
+                v_attacked := false;
+                v_diag     := (others => '0');
+                v_ortho    := (others => '0');
+                v_ray_sq   := (others => '0');
+                v_ray_occ  := (others => '0');
+            end if;
+
             case state is
 
                 ----------------------------------------------------------
@@ -245,8 +345,9 @@ begin
                 ----------------------------------------------------------
                 when ST_SQUARE =>
                     if occupancy(cur_own_bb)(to_integer(cur_sq)) = '1' then
-                        cur_pt      <= piece_type_at(cur_own_bb, cur_sq);
-                        cur_targets <= generate_targets(board_cur, cur_sq, piece_type_at(cur_own_bb, cur_sq));
+                        v_pt        := piece_type_at(cur_own_bb, cur_sq);
+                        cur_pt      <= v_pt;
+                        cur_targets <= generate_targets(board_cur, cur_sq, v_pt, v_diag, v_ortho);
                         cur_bit     <= (others => '0');
                         promo_idx   <= 0;
                         state       <= ST_BIT;
@@ -312,15 +413,7 @@ begin
 
                 ----------------------------------------------------------
                 when ST_EVAL =>
-                    v_result_b := apply_move(board_cur, eval_move);
-                    if board_cur.side_white then
-                        v_king_sq := king_square(v_result_b.white);
-                    else
-                        v_king_sq := king_square(v_result_b.black);
-                    end if;
-                    v_in_check := is_square_attacked(v_result_b, v_king_sq, not board_cur.side_white);
-
-                    if not v_in_check then
+                    if not v_attacked then
                         -- Store the move as {special, promo, to_sq, from_sq}
                         -- in the RAM; the write actually lands one cycle
                         -- later (see the dedicated RAM process below), long
@@ -348,7 +441,26 @@ begin
 
                 ----------------------------------------------------------
                 when ST_CASTLE_K =>
-                    if castle_king_pseudo(board_cur) then
+                    -- Structural kingside test; v_attacked is the king's
+                    -- home square e-file test (structural guarantees the
+                    -- king is there when this branch succeeds).
+                    if castle_king_ready(board_cur) and not v_attacked then
+                        state <= ST_CASTLE_K1;
+                    else
+                        state <= ST_CASTLE_Q;
+                    end if;
+
+                when ST_CASTLE_K1 =>
+                    -- f-file: king passes through / rook crosses it.
+                    if not v_attacked then
+                        state <= ST_CASTLE_K2;
+                    else
+                        state <= ST_CASTLE_Q;
+                    end if;
+
+                when ST_CASTLE_K2 =>
+                    -- g-file: king's destination.
+                    if not v_attacked then
                         if board_cur.side_white then
                             eval_move <= (from_sq => make_square(4, 0), to_sq => make_square(6, 0),
                                           promo => (others => '0'), special => to_unsigned(SPECIAL_CASTLE_KING, 3));
@@ -364,7 +476,23 @@ begin
 
                 ----------------------------------------------------------
                 when ST_CASTLE_Q =>
-                    if castle_queen_pseudo(board_cur) then
+                    if castle_queen_ready(board_cur) and not v_attacked then
+                        state <= ST_CASTLE_Q1;
+                    else
+                        state <= ST_FINISH;
+                    end if;
+
+                when ST_CASTLE_Q1 =>
+                    -- d-file: king passes through.
+                    if not v_attacked then
+                        state <= ST_CASTLE_Q2;
+                    else
+                        state <= ST_FINISH;
+                    end if;
+
+                when ST_CASTLE_Q2 =>
+                    -- c-file: king's destination (b-file never attacked-checked).
+                    if not v_attacked then
                         if board_cur.side_white then
                             eval_move <= (from_sq => make_square(4, 0), to_sq => make_square(2, 0),
                                           promo => (others => '0'), special => to_unsigned(SPECIAL_CASTLE_QUEEN, 3));
@@ -380,12 +508,11 @@ begin
 
                 ----------------------------------------------------------
                 when ST_FINISH =>
-                    -- Computed into a variable (not read back from the
-                    -- status_reg signal, whose update below would not yet
-                    -- be visible within this same clock edge) so that the
-                    -- CHECK bit and the CHECKMATE/STALEMATE derivation below
-                    -- are guaranteed to agree.
-                    v_check := is_square_attacked(board_cur, king_square(cur_own_bb), not board_cur.side_white);
+                    -- v_attacked was computed above for board_cur's own king
+                    -- (state ST_FINISH selects cur_own_bb via king_square).
+                    -- The CHECK bit and CHECKMATE/STALEMATE derivation below
+                    -- therefore agree.
+                    v_check := v_attacked;
 
                     status_reg(1) <= valid_found;
                     if v_check then

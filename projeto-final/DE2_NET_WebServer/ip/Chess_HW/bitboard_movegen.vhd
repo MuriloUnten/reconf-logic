@@ -11,11 +11,12 @@
 --                         push / en passant / promotion, so the top-level
 --                         FSM knows which Move.Special value to attach and
 --                         whether 4 promotion variants must be enumerated.
---   * castle_king_pseudo / castle_queen_pseudo
---                       - full castling legality (rights, empty squares,
---                         king/path/destination not attacked), evaluated on
---                         the *current* board exactly like
---                         appendCastlingMoves() in movegen.go.
+--   * castle_king_ready / castle_queen_ready
+--                       - structural castling prerequisites (rights, rook and
+--                         king placed, path empty). The king/path squares'
+--                         attack tests are performed by the top-level FSM
+--                         through its single shared is_square_attacked unit,
+--                         matching appendCastlingMoves() in movegen.go.
 --   * apply_move         - pure functional board update (no legality
 --                         checking), mirroring Board.ApplyMove() in
 --                         client/internal/chess/board.go.
@@ -43,10 +44,11 @@ package movegen_pkg is
     end record;
 
     function classify_move(b : board_t; pt : integer; from_sq, to_sq : square_t) return move_class_t;
-    function generate_targets(b : board_t; sq : square_t; pt : integer) return bitboard_t;
+    function generate_targets(b : board_t; sq : square_t; pt : integer;
+                              diag_att, ortho_att : bitboard_t) return bitboard_t;
 
-    function castle_king_pseudo(b : board_t) return boolean;
-    function castle_queen_pseudo(b : board_t) return boolean;
+    function castle_king_ready(b : board_t) return boolean;
+    function castle_queen_ready(b : board_t) return boolean;
 
     function revoke_castling(c : std_logic_vector(3 downto 0); sq : square_t) return std_logic_vector;
     function apply_move(b : board_t; m : move_t) return board_t;
@@ -80,7 +82,10 @@ package body movegen_pkg is
     -- on 'sq', for the side to move encoded in 'b'. Own-piece squares are
     -- always masked out; sliding pieces stop at (and include) the first
     -- blocker of either color, exactly like sliding_attacks() in movegen.go.
-    function generate_targets(b : board_t; sq : square_t; pt : integer) return bitboard_t is
+    -- The diagonal/orthogonal ray masks for 'sq' are supplied by the caller
+    -- (the FSM's single shared ray-caster pair, also used for attack tests).
+    function generate_targets(b : board_t; sq : square_t; pt : integer;
+                              diag_att, ortho_att : bitboard_t) return bitboard_t is
         variable own, opp         : bitboard_array_t;
         variable own_occ, opp_occ : bitboard_t;
         variable all_occ          : bitboard_t;
@@ -88,12 +93,6 @@ package body movegen_pkg is
         variable push_dir         : integer;
         variable one_idx, two_idx : integer;
         variable start_rank       : integer;
-        -- Computed once here instead of inside the PT_BISHOP/PT_ROOK/PT_QUEEN
-        -- branches: VHDL functions are inlined at every call site, so calling
-        -- sliding_attacks_diag/ortho separately in each branch would make
-        -- Quartus build four independent ray-caster datapaths. Two is enough
-        -- (and for PT_KNIGHT/PT_KING/PT_PAWN the values are simply unused).
-        variable diag_att, ortho_att : bitboard_t;
     begin
         if b.side_white then
             own := b.white;
@@ -105,9 +104,6 @@ package body movegen_pkg is
         own_occ := occupancy(own);
         opp_occ := occupancy(opp);
         all_occ := own_occ or opp_occ;
-
-        diag_att  := sliding_attacks_diag(sq, all_occ);
-        ortho_att := sliding_attacks_ortho(sq, all_occ);
 
         case pt is
             when PT_KNIGHT =>
@@ -160,19 +156,17 @@ package body movegen_pkg is
         return result;
     end function;
 
-    -- Full legality for kingside castling on the *current* board, mirroring
-    -- appendCastlingMoves() in movegen.go: rights held, rook still on its
-    -- corner, path squares empty, and king's current/passed-through/landing
-    -- squares not attacked by the opponent.
-    function castle_king_pseudo(b : board_t) return boolean is
+    -- Structural prerequisites for kingside castling on the *current* board:
+    -- rights held, rook still on its corner, king on its home square, and the
+    -- two intervening squares empty. Attack tests are done by the FSM's shared
+    -- attacker unit (king's square, then f-file, then g-file).
+    function castle_king_ready(b : board_t) return boolean is
         variable own                : bitboard_array_t;
         variable k_sq, r_sq         : square_t;
         variable pass1, pass2       : square_t;
         variable right_bit          : integer;
         variable occ                : bitboard_t;
-        variable them               : boolean;
     begin
-        them := not b.side_white;
         if b.side_white then
             own := b.white;
             k_sq := make_square(4, 0); r_sq := make_square(7, 0);
@@ -192,25 +186,20 @@ package body movegen_pkg is
         occ := occupancy(b.white) or occupancy(b.black);
         if occ(to_integer(pass1)) = '1' or occ(to_integer(pass2)) = '1' then return false; end if;
 
-        if is_square_attacked(b, k_sq, them) then return false; end if;
-        if is_square_attacked(b, pass1, them) then return false; end if;
-        if is_square_attacked(b, pass2, them) then return false; end if;
-
         return true;
     end function;
 
-    -- Full legality for queenside castling: squares b/c/d must be empty, but
-    -- only c and d (plus the king's own square) must be unattacked -- the
-    -- king never passes through b.
-    function castle_queen_pseudo(b : board_t) return boolean is
+    -- Structural prerequisites for queenside castling: rights held, rook on
+    -- its corner, king on its home square, and b/c/d-file squares empty.
+    -- The FSM's shared attacker unit then tests the king's square, d-file
+    -- and c-file (the king never passes through b).
+    function castle_queen_ready(b : board_t) return boolean is
         variable own               : bitboard_array_t;
         variable k_sq, r_sq        : square_t;
         variable s1, s2, s3        : square_t;
         variable right_bit         : integer;
         variable occ               : bitboard_t;
-        variable them              : boolean;
     begin
-        them := not b.side_white;
         if b.side_white then
             own := b.white;
             k_sq := make_square(4, 0); r_sq := make_square(0, 0);
@@ -231,10 +220,6 @@ package body movegen_pkg is
         if occ(to_integer(s1)) = '1' or occ(to_integer(s2)) = '1' or occ(to_integer(s3)) = '1' then
             return false;
         end if;
-
-        if is_square_attacked(b, k_sq, them) then return false; end if;
-        if is_square_attacked(b, s3, them) then return false; end if; -- d-file: king passes through
-        if is_square_attacked(b, s2, them) then return false; end if; -- c-file: king lands here
 
         return true;
     end function;

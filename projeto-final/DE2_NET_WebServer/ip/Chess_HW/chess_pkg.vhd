@@ -84,8 +84,12 @@ package chess_pkg is
     function sliding_attacks_diag(sq : square_t; occ : bitboard_t) return bitboard_t;
     function sliding_attacks_ortho(sq : square_t; occ : bitboard_t) return bitboard_t;
 
-    -- True if 'sq' is attacked by any piece of the side indicated by 'by_white'.
-    function is_square_attacked(b : board_t; sq : square_t; by_white : boolean) return boolean;
+    -- True if 'sq' is attacked by any piece of the side indicated by
+    -- 'by_white'. The slider attack masks for 'sq' are passed in so the
+    -- synthesiser builds only one pair of sliding-ray generators for the
+    -- whole accelerator (shared with generate_targets via the FSM).
+    function is_square_attacked(b : board_t; sq : square_t; by_white : boolean;
+                                diag_att, ortho_att : bitboard_t) return boolean;
 
 end package chess_pkg;
 
@@ -244,9 +248,9 @@ package body chess_pkg is
         return sliding_rays(sq, occ, 1, 0, -1, 0, 0, 1, 0, -1);
     end function;
 
-    function is_square_attacked(b : board_t; sq : square_t; by_white : boolean) return boolean is
+    function is_square_attacked(b : board_t; sq : square_t; by_white : boolean;
+                                diag_att, ortho_att : bitboard_t) return boolean is
         variable attackers       : bitboard_array_t;
-        variable occ             : bitboard_t;
         variable diag_attackers  : bitboard_t;
         variable ortho_attackers : bitboard_t;
     begin
@@ -270,13 +274,12 @@ package body chess_pkg is
             return true;
         end if;
 
-        occ             := occupancy(b.white) or occupancy(b.black);
         diag_attackers  := attackers(PT_BISHOP) or attackers(PT_QUEEN);
-        if diag_attackers /= 0 and (sliding_attacks_diag(sq, occ) and diag_attackers) /= 0 then
+        if diag_attackers /= 0 and (diag_att and diag_attackers) /= 0 then
             return true;
         end if;
         ortho_attackers := attackers(PT_ROOK) or attackers(PT_QUEEN);
-        if ortho_attackers /= 0 and (sliding_attacks_ortho(sq, occ) and ortho_attackers) /= 0 then
+        if ortho_attackers /= 0 and (ortho_att and ortho_attackers) /= 0 then
             return true;
         end if;
 
