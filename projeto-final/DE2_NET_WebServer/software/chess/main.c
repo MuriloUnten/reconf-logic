@@ -22,6 +22,7 @@
 /* NicheStack definitions. */
 #include "ipport.h"
 #include "tcpport.h"
+#include "osport.h"
 
 #include "lcd_display.h"
 #include "tcp_chess_server.h"

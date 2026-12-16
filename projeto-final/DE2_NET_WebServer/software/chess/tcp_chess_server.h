@@ -40,6 +40,6 @@
 
 /* Entry point for the Nios II / uC/OS-II task (registered with NicheStack
  * via TK_NEWTASK in main.c). Never returns. */
-void ChessServerTask(void);
+void ChessServerTask(void *task_data);
 
 #endif /* TCP_CHESS_SERVER_H */

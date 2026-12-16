@@ -11,6 +11,8 @@
 #include "io.h"
 #include "system.h"
 
+#define NULL 0
+
 /* Word-addressed register map (addressUnits WORDS in Chess_HW_hw.tcl). */
 #define REG_BB_WHITE_LO 0  /* .. 11 */
 #define REG_BB_BLACK_LO 12 /* .. 23 */

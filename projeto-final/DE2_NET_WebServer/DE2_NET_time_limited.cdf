@@ -4,7 +4,7 @@ JedecChain;
 	DefaultMfr(6E);
 
 	P ActionCode(Cfg)
-		Device PartName(EP2C35F672) Path("C:/Users/vkzya/reconf-logic/tarefa7/DE2_NET_WebServer/DE2_NET_WebServer/") File("DE2_NET_time_limited.sof") MfrSpec(OpMask(1));
+		Device PartName(EP2C35F672) Path("C:/Users/muril/reconf/projeto-final/DE2_NET_WebServer/") File("DE2_NET_time_limited.sof") MfrSpec(OpMask(1));
 
 ChainEnd;
 

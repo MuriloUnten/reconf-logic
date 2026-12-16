@@ -191,7 +191,7 @@ static void handle_command(int fd, char *line)
     }
 }
 
-void ChessServerTask(void)
+void ChessServerTask(void *task_data)
 {
     int fd_listen, fd_client;
     struct sockaddr_in addr;
@@ -199,6 +199,8 @@ void ChessServerTask(void)
     int addr_len;
     char line_buf[LINE_BUF_SIZE];
     int  line_len;
+
+    (void)task_data;
 
     chess_board_init_standard(&game_board);
     game_active = 1;
