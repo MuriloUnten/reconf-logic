@@ -142,7 +142,14 @@ ACDS_VERSION := 13.0sp1
 ELF := chess_server.elf
 
 # Paths to C, C++, and assembly source files.
-C_SRCS :=
+C_SRCS += alt_error_handler.c
+C_SRCS += chess_hw_driver.c
+C_SRCS += dm9000a.c
+C_SRCS += lcd_display.c
+C_SRCS += main.c
+C_SRCS += network_utilities.c
+C_SRCS += SSS_DE2_115.c
+C_SRCS += tcp_chess_server.c
 CXX_SRCS :=
 ASM_SRCS :=
 

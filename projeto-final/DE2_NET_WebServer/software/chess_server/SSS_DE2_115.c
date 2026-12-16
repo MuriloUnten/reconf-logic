@@ -9,6 +9,8 @@
  *  	Altera Simple Socket Server examples are not developed for the DE2-115 and require a different functions for the MAC address.
  *  	These additional functions have been taken from the DE2-115 Webserver Example code.
  */
+#include <stdio.h>
+#include "system.h"
 #include "SSS_DE2_115.h"
 
 
