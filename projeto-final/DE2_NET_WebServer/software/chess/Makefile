@@ -143,11 +143,12 @@ ELF := chess.elf
 
 # Paths to C, C++, and assembly source files.
 C_SRCS += alt_error_handler.c
-C_SRCS += iniche_init.c
-C_SRCS += led.c
+C_SRCS += chess_hw_driver.c
+C_SRCS += dm9000a.c
+C_SRCS += lcd_display.c
+C_SRCS += main.c
 C_SRCS += network_utilities.c
-C_SRCS += simple_socket_server.c
-C_SRCS += tse_my_system.c
+C_SRCS += tcp_chess_server.c
 CXX_SRCS :=
 ASM_SRCS :=
 

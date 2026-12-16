@@ -13,9 +13,10 @@
 #include <errno.h>
 #include <stdio.h>
 #include <sys/alt_flash.h>
+#include "system.h"
 #include "includes.h"
 #include "io.h"
-#include "simple_socket_server.h"
+#include "network_config.h"
 
 #include <alt_iniche_dev.h>
 
@@ -236,7 +237,7 @@ error_t generate_and_store_mac_addr()
         flash_content[31] = 0xFF;
         
         /* Write the MAC address to flash */
-        flash_handle = alt_flash_open_dev(EXT_FLASH_NAME);
+        flash_handle = alt_flash_open_dev(CFI_FLASH_0_NAME);
         if (flash_handle)
         {
             alt_write_flash(flash_handle,
@@ -313,7 +314,7 @@ error_t get_board_mac_addr(unsigned char mac_addr[6])
     /* Get the flash sector with the MAC address. */
     error = FindLastFlashSectorOffset(&last_flash_sector_offset);
     if (!error)
-        last_flash_sector = EXT_FLASH_BASE + last_flash_sector_offset;
+        last_flash_sector = CFI_FLASH_0_BASE + last_flash_sector_offset;
 
     /* This last_flash_sector region of flash is examined to see if 
      * valid network settings are present, indicated by a signature of 0x00005afe at 
@@ -382,7 +383,7 @@ int FindLastFlashSectorOffset(
     int                         error = 0;
 
     /* Open the flash device. */
-    fd = alt_flash_open_dev(EXT_FLASH_NAME);
+    fd = alt_flash_open_dev(CFI_FLASH_0_NAME);
     if (fd <= 0)
         error = -1;
 
