@@ -24,7 +24,7 @@ tarefa7/DE2_NET/
 *.sopcinfo
 
 # Nios II software build output
-**/*_bsp/
+
 **/obj/
 **/.metadata/
 *.objdump
