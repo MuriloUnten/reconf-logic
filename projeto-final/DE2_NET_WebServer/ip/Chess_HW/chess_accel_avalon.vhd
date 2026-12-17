@@ -27,33 +27,14 @@
 -- consumed directly by both the Go client (over TCP, in UCI form) and the
 -- Nios II C driver (chess_hw_driver.c) without any re-mapping table.
 --
--- MODO selects whose legal moves are generated for the *current* contents of
--- the BB_BRANCAS/BB_PRETAS registers: MODO=0 generates/validates White's
--- moves (and checks the submitted candidate against them); MODO=1 generates
--- Black's moves and additionally picks one at random via the free-running
--- LFSR. In both modes REG_QTD_LANCES and REG_STATUS describe the position
--- actually scanned (the side picked by MODO), matching how
--- LocalSimulator.SubmitMove() in client/internal/netclient/local_sim.go
--- uses EvaluateStatus()/LegalMoves() on the Go reference implementation:
--- the Nios II software is expected to run this twice per turn (once in
--- MODO=0 to validate White's move, once in MODO=1 to answer for Black),
--- exactly as local_sim.go does for the two sides.
---
--- NOTE: REG_LANCE_ESCOLHIDO always reflects the *last move actually applied*
--- by this run, with its Special field resolved by hardware: in MODO=0, once
--- VALID is set, it is the just-validated White move (so the Nios software
--- never has to re-derive castling/en-passant bookkeeping in C); in MODO=1 it
--- is the LFSR-selected Black move. This is a small, deliberate extension of
--- the literal sumario.md wording (which only describes it for MODO=1) kept
--- for symmetry -- see software/chess_server/chess_hw_driver.c.
---
--- Internally the FSM scans all 64 squares sequentially and, for each one,
--- enumerates pseudo-legal target squares one bit at a time (see
--- bitboard_movegen.vhd / chess_pkg.vhd for the per-piece generation and the
--- apply-then-check-king-safety legality test). This keeps the combinational
--- logic reused across up to ~4096 clock cycles instead of being replicated
--- 64x64 times, which would be far too large and slow to synthesize on the
--- Cyclone II EP2C35 on the DE2 board.
+-- Pipeline / timing architecture (Cyclone II EP2C35, Quartus 13.0sp1):
+--   Instead of chaining apply_move() -> king_square() -> occupancy() ->
+--   unrolled 7-step sliding_rays() -> is_square_attacked() -> valid_found in
+--   one single clock cycle (which causes severe setup violations and dynamic
+--   loop-indexing pressure in Quartus 13.0sp1), the FSM splits each step into
+--   registered stages and executes sliding-ray casting iteratively at 1 square
+--   per clock cycle in ST_RAY_STEP using 5-bit signed coordinates and direct
+--   rank&file bit concatenation.
 --------------------------------------------------------------------------------
 
 library IEEE;
@@ -88,17 +69,14 @@ architecture rtl of Chess_HW is
     constant ADDR_CHOSEN_MOVE : integer := 28; -- 0x1C
 
     type word_array_t is array(0 to 11) of std_logic_vector(31 downto 0);
-    signal bb_white_raw : word_array_t := (others => (others => '0'));
-    signal bb_black_raw : word_array_t := (others => (others => '0'));
+    signal bb_white_raw     : word_array_t := (others => (others => '0'));
+    signal bb_black_raw     : word_array_t := (others => (others => '0'));
     signal reg_estado_lance : std_logic_vector(31 downto 0) := (others => '0');
 
     signal status_reg     : std_logic_vector(4 downto 0) := (others => '0');
     signal qtd_lances_reg : std_logic_vector(31 downto 0) := (others => '0');
 
-    -- Legal-move buffer. Stored in a simple dual-port synchronous array so
-    -- Quartus infers a single M4K block instead of 256*18 registers plus a
-    -- 256:1 combinational read mux (which used to cost ~6k LEs; the 256
-    -- entries are kept because the theoretical maximum legal moves is 218).
+    -- Legal-move buffer: simple dual-port synchronous RAM (M4K block).
     type move_ram_t is array(0 to 255) of std_logic_vector(17 downto 0);
     signal move_ram   : move_ram_t;
     signal move_we    : std_logic := '0';
@@ -108,28 +86,48 @@ architecture rtl of Chess_HW is
     signal move_rdata : std_logic_vector(17 downto 0);
 
     type state_t is (
-        ST_IDLE, ST_SQUARE, ST_BIT, ST_EVAL,
-        ST_CASTLE_K, ST_CASTLE_K1, ST_CASTLE_K2,
-        ST_CASTLE_Q, ST_CASTLE_Q1, ST_CASTLE_Q2, ST_FINISH,
+        ST_IDLE,
+        ST_SQUARE, ST_SQUARE_GEN, ST_BIT,
+        ST_EVAL_APPLY, ST_EVAL_KING, ST_ATTACK_PREP, ST_RAY_STEP,
+        ST_ATTACK_CHECK, ST_EVAL_COMMIT,
+        ST_CASTLE_K, ST_CASTLE_K_CHK, ST_CASTLE_K1_CHK, ST_CASTLE_K2_CHK,
+        ST_CASTLE_Q, ST_CASTLE_Q_CHK, ST_CASTLE_Q1_CHK, ST_CASTLE_Q2_CHK,
+        ST_FINISH_PREP, ST_FINISH,
         ST_PICK_WAIT, ST_PICK_RD, ST_PICK_USE
     );
-    signal state      : state_t := ST_IDLE;
-    signal next_state : state_t := ST_IDLE;
+    signal state             : state_t := ST_IDLE;
+    signal next_state        : state_t := ST_IDLE;
+    signal ray_done_state    : state_t := ST_IDLE;
+    signal attack_done_state : state_t := ST_IDLE;
 
-    signal board_cur : board_t;
-    signal mode1     : std_logic := '0';
+    signal board_cur    : board_t;
+    signal attack_board : board_t;
+    signal attack_sq    : square_t := (others => '0');
+    signal attacked_reg : std_logic := '0';
+
+    -- Iterative sliding-ray engine registers (1 square per clock cycle).
+    signal ray_dir     : integer range 0 to 7 := 0; -- 0..3 diag, 4..7 ortho
+    signal ray_start_f : signed(4 downto 0) := (others => '0');
+    signal ray_start_r : signed(4 downto 0) := (others => '0');
+    signal ray_f       : signed(4 downto 0) := (others => '0');
+    signal ray_r       : signed(4 downto 0) := (others => '0');
+    signal ray_occ     : bitboard_t := (others => '0');
+    signal ray_diag    : bitboard_t := (others => '0');
+    signal ray_ortho   : bitboard_t := (others => '0');
+
+    signal mode1      : std_logic := '0';
     signal cand_from  : square_t := (others => '0');
     signal cand_to    : square_t := (others => '0');
     signal cand_promo : unsigned(2 downto 0) := (others => '0');
 
-    signal legal_count   : unsigned(7 downto 0) := (others => '0');
-    signal valid_found   : std_logic := '0';
-    signal chosen_move   : move_t;
+    signal legal_count : unsigned(7 downto 0) := (others => '0');
+    signal valid_found : std_logic := '0';
+    signal chosen_move : move_t;
 
-    signal cur_sq      : square_t := (others => '0');
-    signal cur_bit     : unsigned(5 downto 0) := (others => '0');
-    signal cur_pt      : integer range 0 to 5 := 0;
-    signal cur_targets : bitboard_t := (others => '0');
+    signal cur_sq         : square_t := (others => '0');
+    signal cur_bit        : unsigned(5 downto 0) := (others => '0');
+    signal cur_pt         : integer range 0 to 5 := 0;
+    signal cur_targets    : bitboard_t := (others => '0');
     signal promo_idx      : integer range 0 to 4 := 0;
     signal next_cur_sq    : square_t := (others => '0');
     signal next_cur_bit   : unsigned(5 downto 0) := (others => '0');
@@ -150,39 +148,61 @@ begin
         );
 
     ----------------------------------------------------------------------
-    -- Register writes + move-generation FSM.
+    -- Register writes + pipelined move-generation FSM.
     ----------------------------------------------------------------------
     process (clk, reset)
-        variable addr_i     : integer;
-        variable cur_own_bb : bitboard_array_t;
-        variable v_cls      : move_class_t;
-        variable v_result_b : board_t;
-        variable v_attack_b : board_t;
+        variable addr_i       : integer;
+        variable cur_own_bb   : bitboard_array_t;
+        variable v_own_occ    : bitboard_t;
+        variable v_cls        : move_class_t;
         variable v_attack_own : bitboard_array_t;
-        variable v_attack_sq : square_t;
-        variable v_ray_sq   : square_t;
-        variable v_ray_occ  : bitboard_t;
-        variable v_diag     : bitboard_t;
-        variable v_ortho    : bitboard_t;
-        variable v_attacked : boolean;
-        variable v_pt       : integer;
-        variable v_check    : boolean;
-        variable v_lfsr_idx : unsigned(7 downto 0);
-		variable temp_bb : std_logic_vector(63 downto 0);
+        variable v_pt         : integer;
+        variable v_lfsr_idx   : unsigned(7 downto 0);
+        variable temp_bb      : std_logic_vector(63 downto 0);
+        variable v_df         : signed(4 downto 0);
+        variable v_dr         : signed(4 downto 0);
+        variable v_nf         : signed(4 downto 0);
+        variable v_nr         : signed(4 downto 0);
+        variable v_nidx       : square_t;
     begin
         if reset = '1' then
-            state         <= ST_IDLE;
-            status_reg    <= (others => '0');
-            legal_count   <= (others => '0');
-            valid_found   <= '0';
-            bb_white_raw  <= (others => (others => '0'));
-            bb_black_raw  <= (others => (others => '0'));
-            reg_estado_lance <= (others => '0');
-            qtd_lances_reg   <= (others => '0');
-            move_we       <= '0';
-            move_waddr    <= (others => '0');
-            move_wdata    <= (others => '0');
-            move_raddr    <= (others => '0');
+            state             <= ST_IDLE;
+            next_state        <= ST_IDLE;
+            ray_done_state    <= ST_IDLE;
+            attack_done_state <= ST_IDLE;
+            status_reg        <= (others => '0');
+            legal_count       <= (others => '0');
+            valid_found       <= '0';
+            bb_white_raw      <= (others => (others => '0'));
+            bb_black_raw      <= (others => (others => '0'));
+            reg_estado_lance  <= (others => '0');
+            qtd_lances_reg    <= (others => '0');
+            move_we           <= '0';
+            move_waddr        <= (others => '0');
+            move_wdata        <= (others => '0');
+            move_raddr        <= (others => '0');
+            attack_sq         <= (others => '0');
+            attacked_reg      <= '0';
+            ray_dir           <= 0;
+            ray_start_f       <= (others => '0');
+            ray_start_r       <= (others => '0');
+            ray_f             <= (others => '0');
+            ray_r             <= (others => '0');
+            ray_occ           <= (others => '0');
+            ray_diag          <= (others => '0');
+            ray_ortho         <= (others => '0');
+            mode1             <= '0';
+            cand_from         <= (others => '0');
+            cand_to           <= (others => '0');
+            cand_promo        <= (others => '0');
+            cur_sq            <= (others => '0');
+            cur_bit           <= (others => '0');
+            cur_pt            <= 0;
+            cur_targets       <= (others => '0');
+            promo_idx         <= 0;
+            next_cur_sq       <= (others => '0');
+            next_cur_bit      <= (others => '0');
+            next_promo_idx    <= 0;
 
         elsif rising_edge(clk) then
             addr_i := to_integer(unsigned(avs_address));
@@ -191,8 +211,7 @@ begin
             move_we <= '0';
 
             ------------------------------------------------------------------
-            -- Plain register writes (always accepted; software only writes
-            -- these while REG_STATUS.DONE = '1', i.e. the FSM is idle).
+            -- Plain register writes (software only writes while DONE = '1').
             ------------------------------------------------------------------
             if avs_write = '1' then
                 if addr_i >= ADDR_BB_WHITE_LO and addr_i <= ADDR_BB_WHITE_HI then
@@ -204,107 +223,10 @@ begin
                 end if;
             end if;
 
-            ------------------------------------------------------------------
-            -- 'cur_own_bb' is only meaningful once board_cur is loaded, but
-            -- computing it unconditionally keeps the state-dependent code
-            -- below (ST_SQUARE, ST_FINISH) simple.
-            ------------------------------------------------------------------
             if board_cur.side_white then
                 cur_own_bb := board_cur.white;
             else
                 cur_own_bb := board_cur.black;
-            end if;
-
-            ------------------------------------------------------------------
-            -- One shared sliding-ray pair (diag/ortho) and one shared
-            -- attacker evaluation per cycle. VHDL functions are inlined per
-            -- call site, so the old design built a separate pair of ray
-            -- generators for generate_targets plus every is_square_attacked
-            -- call (16 ray-caster copies). Now the FSM sequences target
-            -- generation, king-safety, castling and check over different
-            -- states and feeds a muxed board/square into one ray-caster pair.
-            ------------------------------------------------------------------
-            if state = ST_SQUARE or state = ST_EVAL
-               or state = ST_CASTLE_K or state = ST_CASTLE_K1
-               or state = ST_CASTLE_K2 or state = ST_CASTLE_Q
-               or state = ST_CASTLE_Q1 or state = ST_CASTLE_Q2
-               or state = ST_FINISH then
-                v_attack_b := board_cur;
-                if state = ST_EVAL then
-                    v_result_b := apply_move(board_cur, eval_move);
-                    v_attack_b := v_result_b;
-                end if;
-
-                if state = ST_SQUARE then
-                    v_ray_sq := cur_sq;
-                else
-                    -- Own pieces are always the side that is moving in this
-                    -- run, both on board_cur and on the post-move board
-                    -- (whose side_white has been flipped by apply_move).
-                    if board_cur.side_white then
-                        v_attack_own := v_attack_b.white;
-                    else
-                        v_attack_own := v_attack_b.black;
-                    end if;
-                    v_attack_sq := king_square(v_attack_own);
-
-                    -- Castling checks override the target square: first the
-                    -- king's home square e, then the intermediate/destination
-                    -- files.
-                    case state is
-                        when ST_CASTLE_K | ST_CASTLE_Q =>
-                            if board_cur.side_white then
-                                v_attack_sq := make_square(4, 0);
-                            else
-                                v_attack_sq := make_square(4, 7);
-                            end if;
-                        when ST_CASTLE_K1 => -- f-file
-                            if board_cur.side_white then
-                                v_attack_sq := make_square(5, 0);
-                            else
-                                v_attack_sq := make_square(5, 7);
-                            end if;
-                        when ST_CASTLE_K2 => -- g-file
-                            if board_cur.side_white then
-                                v_attack_sq := make_square(6, 0);
-                            else
-                                v_attack_sq := make_square(6, 7);
-                            end if;
-                        when ST_CASTLE_Q1 => -- d-file
-                            if board_cur.side_white then
-                                v_attack_sq := make_square(3, 0);
-                            else
-                                v_attack_sq := make_square(3, 7);
-                            end if;
-                        when ST_CASTLE_Q2 => -- c-file
-                            if board_cur.side_white then
-                                v_attack_sq := make_square(2, 0);
-                            else
-                                v_attack_sq := make_square(2, 7);
-                            end if;
-                        when others =>
-                            null;
-                    end case;
-                    v_ray_sq := v_attack_sq;
-                end if;
-
-                v_ray_occ := occupancy(v_attack_b.white) or occupancy(v_attack_b.black);
-                v_diag    := sliding_attacks_diag(v_ray_sq, v_ray_occ);
-                v_ortho   := sliding_attacks_ortho(v_ray_sq, v_ray_occ);
-
-                if state = ST_SQUARE then
-                    v_attacked := false;
-                else
-                    v_attacked := is_square_attacked(v_attack_b, v_attack_sq,
-                                                     not board_cur.side_white,
-                                                     v_diag, v_ortho);
-                end if;
-            else
-                v_attacked := false;
-                v_diag     := (others => '0');
-                v_ortho    := (others => '0');
-                v_ray_sq   := (others => '0');
-                v_ray_occ  := (others => '0');
             end if;
 
             case state is
@@ -318,13 +240,13 @@ begin
                         elsif avs_writedata(0) = '1' then
                             -- START: latch the position and candidate move,
                             -- then begin the 64-square scan.
-							for i in 0 to 5 loop
-								temp_bb := bb_white_raw(2 * i + 1) & bb_white_raw(2 * i);
-								board_cur.white(i) <= unsigned(temp_bb);
+                            for i in 0 to 5 loop
+                                temp_bb := bb_white_raw(2 * i + 1) & bb_white_raw(2 * i);
+                                board_cur.white(i) <= unsigned(temp_bb);
 
-								temp_bb := bb_black_raw(2 * i + 1) & bb_black_raw(2 * i);
-								board_cur.black(i) <= unsigned(temp_bb);
-							end loop;
+                                temp_bb := bb_black_raw(2 * i + 1) & bb_black_raw(2 * i);
+                                board_cur.black(i) <= unsigned(temp_bb);
+                            end loop;
                             board_cur.castling   <= reg_estado_lance(3 downto 0);
                             board_cur.ep_square  <= unsigned(reg_estado_lance(9 downto 4));
                             board_cur.side_white <= (avs_writedata(2) = '0');
@@ -344,18 +266,39 @@ begin
 
                 ----------------------------------------------------------
                 when ST_SQUARE =>
-                    if occupancy(cur_own_bb)(to_integer(cur_sq)) = '1' then
-                        v_pt        := piece_type_at(cur_own_bb, cur_sq);
-                        cur_pt      <= v_pt;
-                        cur_targets <= generate_targets(board_cur, cur_sq, v_pt, v_diag, v_ortho);
-                        cur_bit     <= (others => '0');
-                        promo_idx   <= 0;
-                        state       <= ST_BIT;
+                    v_own_occ := occupancy(cur_own_bb);
+                    if v_own_occ(to_integer(cur_sq)) = '1' then
+                        v_pt   := piece_type_at(cur_own_bb, cur_sq);
+                        cur_pt <= v_pt;
+                        if v_pt = PT_BISHOP or v_pt = PT_ROOK or v_pt = PT_QUEEN then
+                            ray_occ        <= v_own_occ or occupancy(board_cur.white) or occupancy(board_cur.black);
+                            ray_start_f    <= signed(resize(cur_sq(2 downto 0), 5));
+                            ray_start_r    <= signed(resize(cur_sq(5 downto 3), 5));
+                            ray_f          <= signed(resize(cur_sq(2 downto 0), 5));
+                            ray_r          <= signed(resize(cur_sq(5 downto 3), 5));
+                            ray_dir        <= 0;
+                            ray_diag       <= (others => '0');
+                            ray_ortho      <= (others => '0');
+                            ray_done_state <= ST_SQUARE_GEN;
+                            state          <= ST_RAY_STEP;
+                        else
+                            -- Pawns, knights and kings do not use ray masks.
+                            ray_diag  <= (others => '0');
+                            ray_ortho <= (others => '0');
+                            state     <= ST_SQUARE_GEN;
+                        end if;
                     elsif cur_sq = 63 then
                         state <= ST_CASTLE_K;
                     else
                         cur_sq <= cur_sq + 1;
                     end if;
+
+                ----------------------------------------------------------
+                when ST_SQUARE_GEN =>
+                    cur_targets <= generate_targets(board_cur, cur_sq, cur_pt, ray_diag, ray_ortho);
+                    cur_bit     <= (others => '0');
+                    promo_idx   <= 0;
+                    state       <= ST_BIT;
 
                 ----------------------------------------------------------
                 when ST_BIT =>
@@ -375,17 +318,16 @@ begin
                         v_cls := classify_move(board_cur, cur_pt, cur_sq, cur_bit);
 
                         if v_cls.needs_promo and promo_idx < 4 then
-                            eval_move.promo <= to_unsigned(promo_idx + 1, 3);
+                            eval_move.promo   <= to_unsigned(promo_idx + 1, 3);
                             eval_move.special <= to_unsigned(SPECIAL_NORMAL, 3);
                         else
-                            eval_move.promo <= (others => '0');
+                            eval_move.promo   <= (others => '0');
                             eval_move.special <= to_unsigned(v_cls.special, 3);
                         end if;
                         eval_move.from_sq <= cur_sq;
                         eval_move.to_sq   <= cur_bit;
 
                         if v_cls.needs_promo and promo_idx < 3 then
-                            -- More promotion variants remain for this bit.
                             next_cur_sq    <= cur_sq;
                             next_cur_bit   <= cur_bit;
                             next_promo_idx <= promo_idx + 1;
@@ -408,16 +350,116 @@ begin
                             end if;
                         end if;
 
-                        state <= ST_EVAL;
+                        state <= ST_EVAL_APPLY;
                     end if;
 
                 ----------------------------------------------------------
-                when ST_EVAL =>
-                    if not v_attacked then
-                        -- Store the move as {special, promo, to_sq, from_sq}
-                        -- in the RAM; the write actually lands one cycle
-                        -- later (see the dedicated RAM process below), long
-                        -- before the selection states read it back.
+                -- Stage 1: apply eval_move and register the post-move board.
+                ----------------------------------------------------------
+                when ST_EVAL_APPLY =>
+                    attack_board      <= apply_move(board_cur, eval_move);
+                    attack_done_state <= ST_EVAL_COMMIT;
+                    state             <= ST_EVAL_KING;
+
+                ----------------------------------------------------------
+                -- Stage 2: locate the moving side's king on attack_board.
+                ----------------------------------------------------------
+                when ST_EVAL_KING =>
+                    if board_cur.side_white then
+                        v_attack_own := attack_board.white;
+                    else
+                        v_attack_own := attack_board.black;
+                    end if;
+                    attack_sq <= king_square(v_attack_own);
+                    state     <= ST_ATTACK_PREP;
+
+                ----------------------------------------------------------
+                -- Stage 3: initialize iterative ray casting for attack_sq.
+                ----------------------------------------------------------
+                when ST_ATTACK_PREP =>
+                    ray_occ        <= occupancy(attack_board.white) or occupancy(attack_board.black);
+                    ray_start_f    <= signed(resize(attack_sq(2 downto 0), 5));
+                    ray_start_r    <= signed(resize(attack_sq(5 downto 3), 5));
+                    ray_f          <= signed(resize(attack_sq(2 downto 0), 5));
+                    ray_r          <= signed(resize(attack_sq(5 downto 3), 5));
+                    ray_dir        <= 0;
+                    ray_diag       <= (others => '0');
+                    ray_ortho      <= (others => '0');
+                    ray_done_state <= ST_ATTACK_CHECK;
+                    state          <= ST_RAY_STEP;
+
+                ----------------------------------------------------------
+                -- Stage 4: step 1 square along 1 ray direction per cycle.
+                --   dir 0..3: diagonal rays (NE, SE, NW, SW)
+                --   dir 4..7: orthogonal rays (E, W, N, S)
+                ----------------------------------------------------------
+                when ST_RAY_STEP =>
+                    case ray_dir is
+                        when 0 => v_df := to_signed( 1, 5); v_dr := to_signed( 1, 5);
+                        when 1 => v_df := to_signed( 1, 5); v_dr := to_signed(-1, 5);
+                        when 2 => v_df := to_signed(-1, 5); v_dr := to_signed( 1, 5);
+                        when 3 => v_df := to_signed(-1, 5); v_dr := to_signed(-1, 5);
+                        when 4 => v_df := to_signed( 1, 5); v_dr := to_signed( 0, 5);
+                        when 5 => v_df := to_signed(-1, 5); v_dr := to_signed( 0, 5);
+                        when 6 => v_df := to_signed( 0, 5); v_dr := to_signed( 1, 5);
+                        when others => v_df := to_signed(0, 5); v_dr := to_signed(-1, 5);
+                    end case;
+
+                    v_nf := ray_f + v_df;
+                    v_nr := ray_r + v_dr;
+
+                    -- For 5-bit signed values, bits (4 downto 3) = "00" iff 0 <= val <= 7.
+                    if v_nf(4 downto 3) = "00" and v_nr(4 downto 3) = "00" then
+                        v_nidx := unsigned(v_nr(2 downto 0)) & unsigned(v_nf(2 downto 0));
+                        if ray_dir < 4 then
+                            ray_diag <= ray_diag or sq_bit(v_nidx);
+                        else
+                            ray_ortho <= ray_ortho or sq_bit(v_nidx);
+                        end if;
+
+                        if ray_occ(to_integer(v_nidx)) = '1' then
+                            -- First blocker hit (included in mask): advance direction.
+                            if ray_dir = 7 then
+                                state <= ray_done_state;
+                            else
+                                ray_dir <= ray_dir + 1;
+                                ray_f   <= ray_start_f;
+                                ray_r   <= ray_start_r;
+                            end if;
+                        else
+                            -- Empty square: continue along current direction.
+                            ray_f <= v_nf;
+                            ray_r <= v_nr;
+                        end if;
+                    else
+                        -- Off board: advance direction.
+                        if ray_dir = 7 then
+                            state <= ray_done_state;
+                        else
+                            ray_dir <= ray_dir + 1;
+                            ray_f   <= ray_start_f;
+                            ray_r   <= ray_start_r;
+                        end if;
+                    end if;
+
+                ----------------------------------------------------------
+                -- Stage 5: evaluate and register is_square_attacked().
+                ----------------------------------------------------------
+                when ST_ATTACK_CHECK =>
+                    if is_square_attacked(attack_board, attack_sq,
+                                          not board_cur.side_white,
+                                          ray_diag, ray_ortho) then
+                        attacked_reg <= '1';
+                    else
+                        attacked_reg <= '0';
+                    end if;
+                    state <= attack_done_state;
+
+                ----------------------------------------------------------
+                -- Stage 6: commit legal move using registered attacked_reg.
+                ----------------------------------------------------------
+                when ST_EVAL_COMMIT =>
+                    if attacked_reg = '0' then
                         move_we    <= '1';
                         move_waddr <= legal_count;
                         move_wdata <= std_logic_vector(eval_move.special)
@@ -440,27 +482,50 @@ begin
                     state     <= next_state;
 
                 ----------------------------------------------------------
+                -- Castling: test e-file, then f/g (kingside) or d/c (queenside).
+                ----------------------------------------------------------
                 when ST_CASTLE_K =>
-                    -- Structural kingside test; v_attacked is the king's
-                    -- home square e-file test (structural guarantees the
-                    -- king is there when this branch succeeds).
-                    if castle_king_ready(board_cur) and not v_attacked then
-                        state <= ST_CASTLE_K1;
+                    if castle_king_ready(board_cur) then
+                        attack_board <= board_cur;
+                        if board_cur.side_white then
+                            attack_sq <= make_square(4, 0);
+                        else
+                            attack_sq <= make_square(4, 7);
+                        end if;
+                        attack_done_state <= ST_CASTLE_K_CHK;
+                        state             <= ST_ATTACK_PREP;
                     else
                         state <= ST_CASTLE_Q;
                     end if;
 
-                when ST_CASTLE_K1 =>
-                    -- f-file: king passes through / rook crosses it.
-                    if not v_attacked then
-                        state <= ST_CASTLE_K2;
+                when ST_CASTLE_K_CHK =>
+                    if attacked_reg = '0' then
+                        if board_cur.side_white then
+                            attack_sq <= make_square(5, 0);
+                        else
+                            attack_sq <= make_square(5, 7);
+                        end if;
+                        attack_done_state <= ST_CASTLE_K1_CHK;
+                        state             <= ST_ATTACK_PREP;
                     else
                         state <= ST_CASTLE_Q;
                     end if;
 
-                when ST_CASTLE_K2 =>
-                    -- g-file: king's destination.
-                    if not v_attacked then
+                when ST_CASTLE_K1_CHK =>
+                    if attacked_reg = '0' then
+                        if board_cur.side_white then
+                            attack_sq <= make_square(6, 0);
+                        else
+                            attack_sq <= make_square(6, 7);
+                        end if;
+                        attack_done_state <= ST_CASTLE_K2_CHK;
+                        state             <= ST_ATTACK_PREP;
+                    else
+                        state <= ST_CASTLE_Q;
+                    end if;
+
+                when ST_CASTLE_K2_CHK =>
+                    if attacked_reg = '0' then
                         if board_cur.side_white then
                             eval_move <= (from_sq => make_square(4, 0), to_sq => make_square(6, 0),
                                           promo => (others => '0'), special => to_unsigned(SPECIAL_CASTLE_KING, 3));
@@ -469,30 +534,54 @@ begin
                                           promo => (others => '0'), special => to_unsigned(SPECIAL_CASTLE_KING, 3));
                         end if;
                         next_state <= ST_CASTLE_Q;
-                        state      <= ST_EVAL;
+                        state      <= ST_EVAL_APPLY;
                     else
                         state <= ST_CASTLE_Q;
                     end if;
 
                 ----------------------------------------------------------
                 when ST_CASTLE_Q =>
-                    if castle_queen_ready(board_cur) and not v_attacked then
-                        state <= ST_CASTLE_Q1;
+                    if castle_queen_ready(board_cur) then
+                        attack_board <= board_cur;
+                        if board_cur.side_white then
+                            attack_sq <= make_square(4, 0);
+                        else
+                            attack_sq <= make_square(4, 7);
+                        end if;
+                        attack_done_state <= ST_CASTLE_Q_CHK;
+                        state             <= ST_ATTACK_PREP;
                     else
-                        state <= ST_FINISH;
+                        state <= ST_FINISH_PREP;
                     end if;
 
-                when ST_CASTLE_Q1 =>
-                    -- d-file: king passes through.
-                    if not v_attacked then
-                        state <= ST_CASTLE_Q2;
+                when ST_CASTLE_Q_CHK =>
+                    if attacked_reg = '0' then
+                        if board_cur.side_white then
+                            attack_sq <= make_square(3, 0);
+                        else
+                            attack_sq <= make_square(3, 7);
+                        end if;
+                        attack_done_state <= ST_CASTLE_Q1_CHK;
+                        state             <= ST_ATTACK_PREP;
                     else
-                        state <= ST_FINISH;
+                        state <= ST_FINISH_PREP;
                     end if;
 
-                when ST_CASTLE_Q2 =>
-                    -- c-file: king's destination (b-file never attacked-checked).
-                    if not v_attacked then
+                when ST_CASTLE_Q1_CHK =>
+                    if attacked_reg = '0' then
+                        if board_cur.side_white then
+                            attack_sq <= make_square(2, 0);
+                        else
+                            attack_sq <= make_square(2, 7);
+                        end if;
+                        attack_done_state <= ST_CASTLE_Q2_CHK;
+                        state             <= ST_ATTACK_PREP;
+                    else
+                        state <= ST_FINISH_PREP;
+                    end if;
+
+                when ST_CASTLE_Q2_CHK =>
+                    if attacked_reg = '0' then
                         if board_cur.side_white then
                             eval_move <= (from_sq => make_square(4, 0), to_sq => make_square(2, 0),
                                           promo => (others => '0'), special => to_unsigned(SPECIAL_CASTLE_QUEEN, 3));
@@ -500,29 +589,26 @@ begin
                             eval_move <= (from_sq => make_square(4, 7), to_sq => make_square(2, 7),
                                           promo => (others => '0'), special => to_unsigned(SPECIAL_CASTLE_QUEEN, 3));
                         end if;
-                        next_state <= ST_FINISH;
-                        state      <= ST_EVAL;
+                        next_state <= ST_FINISH_PREP;
+                        state      <= ST_EVAL_APPLY;
                     else
-                        state <= ST_FINISH;
+                        state <= ST_FINISH_PREP;
                     end if;
 
                 ----------------------------------------------------------
-                when ST_FINISH =>
-                    -- v_attacked was computed above for board_cur's own king
-                    -- (state ST_FINISH selects cur_own_bb via king_square).
-                    -- The CHECK bit and CHECKMATE/STALEMATE derivation below
-                    -- therefore agree.
-                    v_check := v_attacked;
+                -- Compute CHECK status on board_cur using the pipelined unit.
+                ----------------------------------------------------------
+                when ST_FINISH_PREP =>
+                    attack_board      <= board_cur;
+                    attack_done_state <= ST_FINISH;
+                    state             <= ST_EVAL_KING;
 
+                when ST_FINISH =>
                     status_reg(1) <= valid_found;
-                    if v_check then
-                        status_reg(2) <= '1';
-                    else
-                        status_reg(2) <= '0';
-                    end if;
+                    status_reg(2) <= attacked_reg;
 
                     if legal_count = 0 then
-                        if v_check then
+                        if attacked_reg = '1' then
                             status_reg(3) <= '1';
                             status_reg(4) <= '0';
                         else
@@ -530,63 +616,45 @@ begin
                             status_reg(4) <= '1';
                         end if;
                         qtd_lances_reg <= (others => '0');
-                        status_reg(0) <= '1';
-                        state <= ST_IDLE;
+                        status_reg(0)  <= '1';
+                        state          <= ST_IDLE;
                     else
-                        status_reg(3) <= '0';
-                        status_reg(4) <= '0';
+                        status_reg(3)  <= '0';
+                        status_reg(4)  <= '0';
                         qtd_lances_reg <= std_logic_vector(resize(legal_count, 32));
                         if mode1 = '1' then
-                            -- Uniformly pick one of the legal moves using
-                            -- rejection sampling on the free-running LFSR
-                            -- instead of a variable 'mod' (which would infer
-                            -- a hardware divider). ST_PICK_WAIT keeps
-                            -- sampling until the value falls in range.
                             state <= ST_PICK_WAIT;
                         else
                             status_reg(0) <= '1';
-                            state <= ST_IDLE;
+                            state         <= ST_IDLE;
                         end if;
                     end if;
 
                 ----------------------------------------------------------
                 when ST_PICK_WAIT =>
-                    -- Replaces the old 'sel_idx <= lfsr_value mod legal_count'
-                    -- (which inferred a variable divider). The LFSR is
-                    -- maximal-length and seeded with 0x01, so it never
-                    -- produces 0; (value - 1) therefore ranges over 0..254 and
-                    -- maps one-to-one onto indices 0..legal_count-1 for any
-                    -- legal_count in 1..218. Values outside the range are
-                    -- rejected and a new sample is taken on the next cycle.
                     v_lfsr_idx := unsigned(lfsr_value) - 1;
                     if v_lfsr_idx < legal_count then
                         move_raddr <= v_lfsr_idx;
                         state      <= ST_PICK_RD;
                     end if;
 
-                ----------------------------------------------------------
                 when ST_PICK_RD =>
-                    -- One cycle for the synchronous RAM read to land.
                     state <= ST_PICK_USE;
 
-                ----------------------------------------------------------
                 when ST_PICK_USE =>
                     chosen_move.from_sq <= unsigned(move_rdata(5 downto 0));
                     chosen_move.to_sq   <= unsigned(move_rdata(11 downto 6));
                     chosen_move.promo   <= unsigned(move_rdata(14 downto 12));
                     chosen_move.special <= unsigned(move_rdata(17 downto 15));
-                    status_reg(0) <= '1';
-                    state <= ST_IDLE;
+                    status_reg(0)       <= '1';
+                    state               <= ST_IDLE;
 
             end case;
         end if;
     end process;
 
     ----------------------------------------------------------------------
-    -- Legal-move buffer: simple dual-port synchronous RAM (one write port,
-    -- one read port). Deliberately has no reset on move_ram/move_rdata so
-    -- Quartus can infer a single M4K block; the FSM never reads an entry
-    -- that was not written during the current scan.
+    -- Legal-move buffer: simple dual-port synchronous RAM (M4K block).
     ----------------------------------------------------------------------
     process (clk)
     begin
@@ -599,8 +667,7 @@ begin
     end process;
 
     ----------------------------------------------------------------------
-    -- Avalon-MM read path (1-cycle read latency, matching readWaitTime=1
-    -- in Chess_HW_hw.tcl).
+    -- Avalon-MM read path (1-cycle read latency, matching readWaitTime=1).
     ----------------------------------------------------------------------
     process (clk)
         variable addr_i : integer;

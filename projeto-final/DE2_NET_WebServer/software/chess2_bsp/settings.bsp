@@ -2,8 +2,8 @@
 <sch:Settings xmlns:sch="http://www.altera.com/embeddedsw/bsp/schema">
         <BspType>ucosii</BspType>
         <BspVersion>default</BspVersion>
-        <BspGeneratedTimeStamp>Dec 16, 2026 10:32:13 PM</BspGeneratedTimeStamp>
-        <BspGeneratedUnixTimeStamp>1797467533187</BspGeneratedUnixTimeStamp>
+        <BspGeneratedTimeStamp>Dec 16, 2026 11:52:47 PM</BspGeneratedTimeStamp>
+        <BspGeneratedUnixTimeStamp>1797472367397</BspGeneratedUnixTimeStamp>
         <BspGeneratedLocation>C:\Users\vkzya\reconf-logic\projeto-final\DE2_NET_WebServer\software\chess2_bsp</BspGeneratedLocation>
         <BspSettingsFile>settings.bsp</BspSettingsFile>
         <SopcDesignFile>C:\Users\vkzya\reconf-logic\projeto-final\DE2_NET_WebServer\system_0.sopcinfo</SopcDesignFile>

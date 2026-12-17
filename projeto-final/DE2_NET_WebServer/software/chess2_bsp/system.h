@@ -4,7 +4,7 @@
  * Machine generated for CPU 'cpu_0' in SOPC Builder design 'system_0'
  * SOPC Builder design path: C:/Users/vkzya/reconf-logic/projeto-final/DE2_NET_WebServer/system_0.sopcinfo
  *
- * Generated: Wed Dec 16 22:32:11 BRST 2026
+ * Generated: Wed Dec 16 23:52:48 BRST 2026
  */
 
 /*
@@ -604,7 +604,7 @@
 #define SYSID_QSYS_0_IRQ_INTERRUPT_CONTROLLER_ID -1
 #define SYSID_QSYS_0_NAME "/dev/sysid_qsys_0"
 #define SYSID_QSYS_0_SPAN 8
-#define SYSID_QSYS_0_TIMESTAMP 1797466984
+#define SYSID_QSYS_0_TIMESTAMP 1797472110
 #define SYSID_QSYS_0_TYPE "altera_avalon_sysid_qsys"
 
 
